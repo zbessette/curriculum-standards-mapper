@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block subtitle %}· {{ view.course.name }} → {{ view.framework.name }}{% endblock %}
+{% block body %}
+<div class="layout">
+  <aside class="sidebar">
+    {% for strand, rows in view.strands %}
+      <div class="strand">{{ strand }}</div>
+      {% for row in rows %}
+        <div class="srow {% if view.selected and row.standard.id == view.selected.id %}active{% endif %}"
+             hx-get="/review/standard/{{ row.standard.id }}?course_id={{ view.course.id }}"
+             hx-target="#evidence" hx-swap="innerHTML"
+             onclick="document.querySelectorAll('.srow').forEach(e=>e.classList.remove('active'));this.classList.add('active')">
+          <div><div class="code">{{ row.standard.code }}</div>
+               <div class="ttl">{{ row.standard.text|truncate(40) }}</div></div>
+          <span class="pill {{ row.status }}">{{ row.status }}</span>
+        </div>
+      {% endfor %}
+    {% endfor %}
+  </aside>
+  <section class="main" id="evidence">
+    {% include "_evidence.html" %}
+  </section>
+</div>
+{% endblock %}

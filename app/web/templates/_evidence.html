@@ -1,0 +1,34 @@
+{% if selected is not defined %}{% set selected = view.selected %}{% set evidence = view.evidence %}{% endif %}
+{% if not selected %}
+  <p class="muted">Select a standard to review its suggested evidence.</p>
+{% else %}
+  <div class="std-head">
+    <div class="muted">{{ selected.strand }}</div>
+    <h2>{{ selected.code }} — {{ selected.text }}</h2>
+  </div>
+  {% for item in evidence %}
+    <div class="card {% if item.suggestion.status == 'accepted' %}is-accepted{% elif item.suggestion.status == 'rejected' %}is-rejected{% endif %}">
+      <div>
+        <span class="badge {{ item.suggestion.confidence_band }}">{{ item.suggestion.confidence_band|upper }}</span>
+        <span class="src">{% if item.chunk %}{{ item.chunk.location }}{% endif %}</span>
+      </div>
+      {% if item.chunk %}<p class="passage">"{{ item.chunk.text|truncate(280) }}"</p>{% endif %}
+      {% if item.suggestion.rationale %}<p class="why">💡 {{ item.suggestion.rationale }}</p>{% endif %}
+      {% if item.suggestion.status == 'pending' %}
+        <div class="actions">
+          <button class="btn accept" hx-post="/suggestions/{{ item.suggestion.id }}/accept?course_id={{ view.course.id if view is defined else course_id }}"
+                  hx-target="#evidence" hx-swap="innerHTML">✓ Accept</button>
+          <button class="btn reject" hx-post="/suggestions/{{ item.suggestion.id }}/reject?course_id={{ view.course.id if view is defined else course_id }}"
+                  hx-target="#evidence" hx-swap="innerHTML">✗ Reject</button>
+        </div>
+      {% else %}
+        <div class="decided {{ item.suggestion.status }}">
+          {{ '✓ Accepted' if item.suggestion.status == 'accepted' else '✗ Rejected' }}
+        </div>
+      {% endif %}
+    </div>
+  {% else %}
+    <p class="muted">No suggestions for this standard.</p>
+  {% endfor %}
+  <p class="kbd"><b>A</b> accept · <b>R</b> reject · <b>J</b>/<b>K</b> next/prev standard</p>
+{% endif %}

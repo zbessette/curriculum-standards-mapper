@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block subtitle %}· Courses{% endblock %}
+{% block body %}
+<div class="main">
+  <h2>Courses</h2>
+  {% if not courses %}<p class="muted">No courses yet. Ingest curricula and run matching first.</p>{% endif %}
+  <div class="courselist">
+    {% for c in courses %}
+      <a href="/review?course_id={{ c.id }}&framework_id={{ framework_id }}">{{ c.name }}</a>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
