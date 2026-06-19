@@ -41,17 +41,15 @@ def main(argv: list[str]) -> int:
 
     conn = connect(settings.db_path)
     init_schema(conn)
-    embed_client = OllamaEmbeddingClient(
+    with OllamaEmbeddingClient(
         model=settings.embedding_model, host=settings.ollama_host
-    )
-    try:
+    ) as embed_client:
         framework_id = load_framework(
             conn, embed_client,
             name=FRAMEWORK_NAME, source_url=SOURCE_URL, version=VERSION,
-            parsed=parsed, imported_at=_dt.datetime.now().isoformat(timespec="seconds"),
+            parsed=parsed,
+            imported_at=_dt.datetime.now().isoformat(timespec="seconds"),
         )
-    finally:
-        embed_client.close()
     print(f"Imported framework #{framework_id} into {settings.db_path}")
     return 0
 
