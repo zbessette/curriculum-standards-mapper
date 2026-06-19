@@ -1,0 +1,43 @@
+from app.store.db import connect, init_schema
+from app.store import dao
+from app.embed.fake import FakeEmbeddingClient
+from app.match.vector_index import NumpyVectorIndex
+
+
+def _conn(tmp_path):
+    c = connect(tmp_path / "t.db")
+    init_schema(c)
+    return c
+
+
+def test_insert_and_get_framework(tmp_path):
+    conn = _conn(tmp_path)
+    fid = dao.insert_framework(conn, name="MA ISSN", source_url="http://x", version="2024")
+    fw = dao.get_framework(conn, fid)
+    assert fw.id == fid
+    assert fw.name == "MA ISSN"
+    assert fw.version == "2024"
+
+
+def test_standards_store_embedding_and_are_searchable(tmp_path):
+    conn = _conn(tmp_path)
+    emb = FakeEmbeddingClient(dim=8)
+    fid = dao.insert_framework(conn, name="MA ISSN")
+
+    s1 = dao.insert_standard(
+        conn, framework_id=fid, code="2.E.02", text="network topology",
+        strand="Strand 2", embedding=emb.embed("network topology"),
+    )
+    dao.insert_standard(
+        conn, framework_id=fid, code="2.F.01", text="incident response",
+        strand="Strand 2", embedding=emb.embed("incident response"),
+    )
+
+    standards = dao.list_standards(conn, fid)
+    assert len(standards) == 2
+
+    idx = NumpyVectorIndex()
+    for s in standards:
+        idx.add(s.id, s.embedding)
+    top = idx.search(emb.embed("configure a small network topology"), k=1)
+    assert top[0][0] == s1   # closest standard is the topology one

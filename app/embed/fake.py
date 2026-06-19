@@ -12,6 +12,6 @@ class FakeEmbeddingClient:
 
     def embed(self, text: str) -> list[float]:
         digest = hashlib.sha256(text.encode("utf-8")).digest()
-        vals = [digest[i % len(digest)] / 255.0 for i in range(self.dim)]
+        vals = [digest[(i * 4) % len(digest)] / 255.0 for i in range(self.dim)]
         norm = math.sqrt(sum(v * v for v in vals)) or 1.0
         return [v / norm for v in vals]
