@@ -197,3 +197,27 @@ def list_suggestions_for_course(conn: sqlite3.Connection, course_id: int) -> lis
         "SELECT * FROM suggestions WHERE course_id = ? ORDER BY id", (course_id,)
     ).fetchall()
     return [_row_to_suggestion(r) for r in rows]
+
+
+def get_standard(conn: sqlite3.Connection, standard_id: int) -> Standard | None:
+    row = conn.execute("SELECT * FROM standards WHERE id = ?", (standard_id,)).fetchone()
+    return _row_to_standard(row) if row else None
+
+
+def get_chunk(conn: sqlite3.Connection, chunk_id: int) -> Chunk | None:
+    row = conn.execute("SELECT * FROM chunks WHERE id = ?", (chunk_id,)).fetchone()
+    return _row_to_chunk(row) if row else None
+
+
+def get_suggestion(conn: sqlite3.Connection, suggestion_id: int) -> Suggestion | None:
+    row = conn.execute("SELECT * FROM suggestions WHERE id = ?", (suggestion_id,)).fetchone()
+    return _row_to_suggestion(row) if row else None
+
+
+def update_suggestion_status(conn: sqlite3.Connection, suggestion_id: int, status: str) -> None:
+    conn.execute("UPDATE suggestions SET status = ? WHERE id = ?", (status, suggestion_id))
+
+
+def get_course(conn: sqlite3.Connection, course_id: int) -> Course | None:
+    row = conn.execute("SELECT * FROM courses WHERE id = ?", (course_id,)).fetchone()
+    return Course(id=row["id"], name=row["name"], created_at=row["created_at"]) if row else None
