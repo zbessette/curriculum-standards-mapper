@@ -221,3 +221,8 @@ def update_suggestion_status(conn: sqlite3.Connection, suggestion_id: int, statu
 def get_course(conn: sqlite3.Connection, course_id: int) -> Course | None:
     row = conn.execute("SELECT * FROM courses WHERE id = ?", (course_id,)).fetchone()
     return Course(id=row["id"], name=row["name"], created_at=row["created_at"]) if row else None
+
+
+def list_all_suggestions(conn: sqlite3.Connection) -> list[Suggestion]:
+    rows = conn.execute("SELECT * FROM suggestions ORDER BY id").fetchall()
+    return [_row_to_suggestion(r) for r in rows]
