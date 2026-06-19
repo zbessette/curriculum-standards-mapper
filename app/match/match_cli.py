@@ -12,8 +12,10 @@ from app.store import dao
 from app.store.db import connect, init_schema
 from app.store.models import Suggestion
 
+_VALID_MODES = {"auto", "fast", "thorough"}
 
-def summarize_suggestions(suggestions: list[Suggestion]) -> dict:
+
+def summarize_suggestions(suggestions: list[Suggestion]) -> dict[str, int]:
     bands = Counter(s.confidence_band for s in suggestions)
     return {
         "total": len(suggestions),
@@ -40,10 +42,22 @@ def main(argv: list[str]) -> int:
         return 2
 
     course_name = argv[0]
-    framework_id = int(argv[1])
+    try:
+        framework_id = int(argv[1])
+    except ValueError:
+        print(f"error: framework id must be an integer, got {argv[1]!r}")
+        return 2
+
     requested = "auto"
     if "--mode" in argv:
-        requested = argv[argv.index("--mode") + 1]
+        idx = argv.index("--mode")
+        if idx + 1 >= len(argv):
+            print("error: --mode requires a value (auto|fast|thorough)")
+            return 2
+        requested = argv[idx + 1]
+    if requested not in _VALID_MODES:
+        print(f"error: unknown mode {requested!r}; expected auto, fast, or thorough")
+        return 2
 
     settings = get_settings()
     conn = connect(settings.db_path)
@@ -52,6 +66,11 @@ def main(argv: list[str]) -> int:
     course = dao.find_course_by_name(conn, course_name)
     if course is None:
         print(f"No course named {course_name!r}. Ingest curricula first.")
+        return 1
+    try:
+        dao.get_framework(conn, framework_id)
+    except KeyError:
+        print(f"No framework #{framework_id}. Import a framework first.")
         return 1
 
     available = _chat_model_available(settings.ollama_host, settings.chat_model)
