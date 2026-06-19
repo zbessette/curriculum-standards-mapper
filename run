@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Ensure Ollama is running (Thorough mode + embeddings need it).
+if ! curl -sf http://localhost:11434/api/tags >/dev/null 2>&1; then
+  echo "Starting Ollama..."
+  (ollama serve >/dev/null 2>&1 &) || true
+  sleep 2
+fi
+
+PORT="${PORT:-8000}"
+echo "StandardsMap → http://localhost:${PORT}"
+( sleep 1 && (open "http://localhost:${PORT}" 2>/dev/null || true) ) &
+exec uv run uvicorn app.main:app --host 127.0.0.1 --port "${PORT}"
