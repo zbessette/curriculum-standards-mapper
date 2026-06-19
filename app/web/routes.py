@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from app.config import get_settings
+from app.coverage.compute import build_coverage
 from app.store import dao
 from app.store.db import connect, init_schema
 from app.web.review_view import build_evidence, build_review_view
@@ -62,6 +63,16 @@ def standard_evidence(request: Request, standard_id: int, course_id: int):
             request, "_evidence.html",
             {"selected": selected, "evidence": evidence, "course_id": course_id},
         )
+
+
+@router.get("/coverage", response_class=HTMLResponse)
+def coverage(request: Request, framework_id: int):
+    with _db() as conn:
+        try:
+            cov = build_coverage(conn, framework_id=framework_id)
+        except KeyError:
+            return HTMLResponse("Framework not found", status_code=404)
+        return _TEMPLATES.TemplateResponse(request, "coverage.html", {"cov": cov})
 
 
 def _decide(request: Request, suggestion_id: int, course_id: int, status: str):

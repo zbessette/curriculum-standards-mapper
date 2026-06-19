@@ -3,6 +3,7 @@
 {% block body %}
 <div class="main">
   <h2>Courses</h2>
+  {% if framework_id %}<p><a class="btn export" style="display:inline-block" href="/coverage?framework_id={{ framework_id }}">Coverage dashboard</a></p>{% endif %}
   {% if not courses %}<p class="muted">No courses yet. Ingest curricula and run matching first.</p>{% endif %}
   <div class="courselist">
     {% for c in courses %}
