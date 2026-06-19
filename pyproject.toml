@@ -1,0 +1,16 @@
+[project]
+name = "standards-mapping"
+version = "0.1.0"
+description = "Add your description here"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.137.2",
+    "httpx>=0.28.1",
+    "numpy>=2.4.6",
+    "uvicorn[standard]>=0.49.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.0",
+]
