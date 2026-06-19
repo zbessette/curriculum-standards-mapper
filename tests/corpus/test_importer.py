@@ -1,3 +1,5 @@
+import sqlite3
+
 import pytest
 
 from app.store.db import connect, init_schema
@@ -58,5 +60,31 @@ def test_load_is_atomic_on_embed_failure(tmp_path):
             name="MA ISSN", source_url=None, version=None, parsed=_parsed(),
         )
     # Whole import rolled back — no framework, no standards.
+    assert conn.execute("SELECT count(*) FROM frameworks").fetchone()[0] == 0
+    assert conn.execute("SELECT count(*) FROM standards").fetchone()[0] == 0
+
+
+def test_rolls_back_when_db_insert_fails_mid_transaction(tmp_path, monkeypatch):
+    conn = _conn(tmp_path)
+    from app.store import dao as real_dao
+
+    calls = {"n": 0}
+    original_insert_standard = real_dao.insert_standard
+
+    def flaky_insert_standard(*args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 2:  # fail on the 2nd standard insert (mid-transaction)
+            raise sqlite3.OperationalError("simulated mid-transaction failure")
+        return original_insert_standard(*args, **kwargs)
+
+    monkeypatch.setattr("app.store.dao.insert_standard", flaky_insert_standard)
+
+    with pytest.raises(sqlite3.OperationalError):
+        load_framework(
+            conn, FakeEmbeddingClient(dim=8),
+            name="MA ISSN", source_url=None, version=None, parsed=_parsed(),
+        )
+
+    # The framework row and the first insert must have been rolled back too.
     assert conn.execute("SELECT count(*) FROM frameworks").fetchone()[0] == 0
     assert conn.execute("SELECT count(*) FROM standards").fetchone()[0] == 0
