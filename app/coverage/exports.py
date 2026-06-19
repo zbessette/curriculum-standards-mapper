@@ -11,6 +11,18 @@ from app.coverage.compute import Coverage
 from app.store import dao
 
 
+def _pdf_safe(text: str) -> str:
+    """FPDF's core Helvetica font is latin-1 only; replace common smart punctuation
+    and drop anything else outside latin-1 so the PDF never crashes on real text."""
+    replacements = {
+        "‘": "'", "’": "'", "“": '"', "”": '"',
+        "–": "-", "—": "-", "…": "...", " ": " ",
+    }
+    for bad, good in replacements.items():
+        text = text.replace(bad, good)
+    return text.encode("latin-1", "replace").decode("latin-1")
+
+
 def _accepted_mapping_rows(conn: sqlite3.Connection, cov: Coverage):
     courses = {c.id: c.name for c in cov.courses}
     standards = {s.id: s for s in dao.list_standards(conn, cov.framework.id)}
@@ -89,10 +101,10 @@ def coverage_to_pdf(cov: Coverage) -> bytes:
     pdf.cell(text="Standards Coverage Report")
     pdf.ln(10)
     pdf.set_font("Helvetica", size=11)
-    pdf.cell(text=f"Framework: {cov.framework.name}")
+    pdf.cell(text=_pdf_safe(f"Framework: {cov.framework.name}"))
     pdf.ln(7)
-    pdf.cell(text=f"Overall coverage: {cov.overall_pct}%  "
-                  f"({cov.covered_leaves}/{cov.total_leaves} standards)   Gaps: {cov.gap_count}")
+    pdf.cell(text=_pdf_safe(f"Overall coverage: {cov.overall_pct}%  "
+                            f"({cov.covered_leaves}/{cov.total_leaves} standards)   Gaps: {cov.gap_count}"))
     pdf.ln(10)
 
     pdf.set_font("Helvetica", "B", 12)
@@ -100,7 +112,7 @@ def coverage_to_pdf(cov: Coverage) -> bytes:
     pdf.ln(7)
     pdf.set_font("Helvetica", size=10)
     for s in cov.strands:
-        pdf.cell(text=f"  {s.strand}: {s.pct}%  ({s.covered}/{s.total})")
+        pdf.cell(text=_pdf_safe(f"  {s.strand}: {s.pct}%  ({s.covered}/{s.total})"))
         pdf.ln(6)
     pdf.ln(4)
 
@@ -109,7 +121,7 @@ def coverage_to_pdf(cov: Coverage) -> bytes:
     pdf.ln(7)
     pdf.set_font("Helvetica", size=10)
     for cc in cov.course_coverage:
-        pdf.cell(text=f"  {cc.course.name}: {cc.pct}%  ({cc.covered}/{cc.total})")
+        pdf.cell(text=_pdf_safe(f"  {cc.course.name}: {cc.pct}%  ({cc.covered}/{cc.total})"))
         pdf.ln(6)
     pdf.ln(4)
 
@@ -119,7 +131,7 @@ def coverage_to_pdf(cov: Coverage) -> bytes:
     pdf.set_font("Helvetica", size=9)
     for g in cov.gaps:
         note = "pending review" if g.has_pending else "no evidence"
-        line = f"  {g.standard.code}  {g.standard.text}  [{note}]"
+        line = _pdf_safe(f"  {g.standard.code}  {g.standard.text}  [{note}]")
         pdf.cell(text=line[:110])
         pdf.ln(5)
 

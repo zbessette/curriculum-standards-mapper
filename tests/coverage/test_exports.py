@@ -49,3 +49,18 @@ def test_pdf_is_nonempty_pdf(tmp_path):
     data = coverage_to_pdf(cov)
     assert data[:4] == b"%PDF"
     assert len(data) > 500
+
+
+def test_pdf_handles_unicode_text(tmp_path):
+    conn = connect(tmp_path / "u.db")
+    init_schema(conn)
+    fid = dao.insert_framework(conn, name="MA — ISSN")  # em-dash in name
+    p = dao.insert_standard(conn, framework_id=fid, code="Standard 1", text="Parent",
+                            strand="Tech", level=0)
+    dao.insert_standard(conn, framework_id=fid, code="1.1",
+                        text="Use “smart quotes” and an em—dash",
+                        strand="Tech", parent_id=p, level=1)  # uncovered gap w/ unicode
+    conn.commit()
+    cov = build_coverage(conn, framework_id=fid)
+    data = coverage_to_pdf(cov)  # must NOT raise
+    assert data[:4] == b"%PDF" and len(data) > 500
