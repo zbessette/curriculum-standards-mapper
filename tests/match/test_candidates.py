@@ -24,3 +24,8 @@ def test_skips_items_without_embeddings():
     chunks = [_chunk(1, [1.0, 0.0]), _chunk(2, None)]
     cands = retrieve_candidates(chunks, standards, top_k=5, floor=0.1)
     assert {(c.standard_id, c.chunk_id) for c in cands} == {(10, 1)}
+
+
+def test_empty_inputs_return_empty():
+    assert retrieve_candidates([], [_std(1, [1.0, 0.0])], top_k=5, floor=0.1) == []
+    assert retrieve_candidates([_chunk(1, [1.0, 0.0])], [], top_k=5, floor=0.1) == []

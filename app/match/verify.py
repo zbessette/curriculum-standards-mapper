@@ -4,12 +4,10 @@ import json
 
 from app.llm.client import ChatClient
 
-_PROMPT = (
+_INSTRUCTION = (
     "You are checking whether a curriculum passage addresses a learning standard.\n"
-    'Respond ONLY as JSON: {{"verdict": "yes" | "partial" | "no", '
-    '"rationale": "one short sentence"}}.\n\n'
-    "STANDARD: {standard}\n"
-    "PASSAGE: {passage}"
+    'Respond ONLY as JSON: {"verdict": "yes" | "partial" | "no", '
+    '"rationale": "one short sentence"}.\n\n'
 )
 
 
@@ -17,7 +15,8 @@ def verify_pair(chat_client: ChatClient, passage: str, standard_text: str) -> tu
     """Ask the LLM whether the passage addresses the standard. Returns (verdict, rationale).
 
     Verdict is lowercased; on any parse failure returns ("", "")."""
-    raw = chat_client.complete(_PROMPT.format(standard=standard_text, passage=passage))
+    prompt = f"{_INSTRUCTION}STANDARD: {standard_text}\nPASSAGE: {passage}"
+    raw = chat_client.complete(prompt)
     try:
         data = json.loads(raw)
         verdict = str(data.get("verdict", "")).strip().lower()
