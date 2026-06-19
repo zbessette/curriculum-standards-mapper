@@ -1,0 +1,21 @@
+from pathlib import Path
+from app.config import Settings, get_settings
+
+
+def test_defaults_are_sensible():
+    s = Settings()
+    assert s.ollama_host == "http://localhost:11434"
+    assert s.embedding_model == "mxbai-embed-large"
+    assert s.chat_model == "qwen2.5:7b"
+    assert s.default_engine_mode == "auto"
+    assert s.sim_floor < s.sim_med < s.sim_high <= 1.0
+    assert s.top_k >= 1
+    assert isinstance(s.db_path, Path)
+
+
+def test_env_overrides(monkeypatch):
+    monkeypatch.setenv("SMT_EMBEDDING_MODEL", "nomic-embed-text")
+    monkeypatch.setenv("SMT_TOP_K", "8")
+    s = get_settings()
+    assert s.embedding_model == "nomic-embed-text"
+    assert s.top_k == 8
