@@ -32,3 +32,9 @@ def test_dispatch_by_extension(text_pdf, lesson_docx):
     assert extract(lesson_docx).quality == "ok"
     with pytest.raises(ValueError, match=r"\.txt"):
         extract("notes.txt")
+
+
+def test_docx_dedupes_merged_table_cells(merged_cell_docx):
+    out = extract_docx(merged_cell_docx)
+    merged = [s for s in out.segments if "Merged objective" in s.text]
+    assert len(merged) == 1  # merged cell counted once, not once per grid position

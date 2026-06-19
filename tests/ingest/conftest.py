@@ -36,3 +36,15 @@ def lesson_docx(tmp_path):
     path = tmp_path / "lesson.docx"
     doc.save(str(path))
     return path
+
+
+@pytest.fixture
+def merged_cell_docx(tmp_path):
+    doc = docx.Document()
+    doc.add_paragraph("Plan", style="Heading 1")
+    table = doc.add_table(rows=1, cols=2)
+    merged = table.cell(0, 0).merge(table.cell(0, 1))
+    merged.text = "Merged objective"
+    path = tmp_path / "merged.docx"
+    doc.save(str(path))
+    return path

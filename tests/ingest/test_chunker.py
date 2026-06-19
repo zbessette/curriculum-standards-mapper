@@ -25,3 +25,11 @@ def test_long_text_is_windowed_with_overlap():
 
 def test_empty_input_returns_empty():
     assert chunk_segments([], max_chars=400, overlap=100) == []
+
+
+def test_overlap_is_exact_even_with_whitespace():
+    text = " ".join(f"w{i:04d}" for i in range(250))  # ~1500 chars, spaces throughout
+    out = chunk_segments([Segment(text, "p.1")], max_chars=400, overlap=100)
+    assert len(out) >= 3
+    for a, b in zip(out, out[1:]):
+        assert a.text[-100:] == b.text[:100]  # exact 100-char overlap across spaces

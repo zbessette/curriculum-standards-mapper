@@ -24,7 +24,7 @@ def _window(text: str, max_chars: int, overlap: int) -> list[str]:
     step = max(1, max_chars - overlap)
     pieces: list[str] = []
     for start in range(0, len(text), step):
-        piece = text[start:start + max_chars].strip()
+        piece = text[start:start + max_chars]
         if piece:
             pieces.append(piece)
         if start + max_chars >= len(text):

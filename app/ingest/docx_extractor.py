@@ -24,9 +24,14 @@ def extract_docx(path: str | Path) -> ExtractResult:
     # python-docx's document.paragraphs excludes table content, so tables are read
     # separately. They are appended after all paragraphs (not interleaved in document
     # order) and get a generic "Table N" location.
+    seen_cells: set[int] = set()
     for index, table in enumerate(document.tables, start=1):
         for row in table.rows:
             for cell in row.cells:
+                tc_id = id(cell._tc)  # merged cells repeat the same underlying <w:tc>
+                if tc_id in seen_cells:
+                    continue
+                seen_cells.add(tc_id)
                 text = cell.text.strip()
                 if text:
                     segments.append(Segment(text=text, location=f"Table {index}"))
