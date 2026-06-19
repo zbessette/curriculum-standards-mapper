@@ -18,5 +18,6 @@ def extract_pdf(path: str | Path) -> ExtractResult:
     finally:
         doc.close()
     # A PDF with pages but no extractable text is almost certainly scanned.
+    # (A zero-page PDF also lands here; callers can check segment count.)
     quality = "ok" if segments else "needs_ocr"
     return ExtractResult(segments=segments, quality=quality)

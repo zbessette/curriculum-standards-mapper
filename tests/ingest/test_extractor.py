@@ -30,5 +30,5 @@ def test_docx_extracts_paragraphs_and_tables(lesson_docx):
 def test_dispatch_by_extension(text_pdf, lesson_docx):
     assert extract(text_pdf).quality == "ok"
     assert extract(lesson_docx).quality == "ok"
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"\.txt"):
         extract("notes.txt")

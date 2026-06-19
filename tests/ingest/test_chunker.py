@@ -12,12 +12,15 @@ def test_short_segments_pass_through_grouped_by_location():
 
 
 def test_long_text_is_windowed_with_overlap():
-    text = "x" * 1000
+    text = "abcdefghij" * 100  # 1000 distinguishable chars (no whitespace)
     out = chunk_segments([Segment(text, "p.1")], max_chars=400, overlap=100)
+    # step = 400 - 100 = 300 -> windows at 0, 300, 600 (last covers to end)
     assert len(out) == 3
     assert all(len(c.text) <= 400 for c in out)
     assert all(c.location == "p.1" for c in out)
-    assert out[0].text[-50:] == out[1].text[200:250]
+    # consecutive windows share exactly `overlap` (100) chars
+    assert out[0].text[-100:] == out[1].text[:100]
+    assert out[1].text[-100:] == out[2].text[:100]
 
 
 def test_empty_input_returns_empty():

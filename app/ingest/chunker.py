@@ -28,5 +28,5 @@ def _window(text: str, max_chars: int, overlap: int) -> list[str]:
         if piece:
             pieces.append(piece)
         if start + max_chars >= len(text):
-            break
+            break  # window reached the end; avoid a redundant short tail
     return pieces

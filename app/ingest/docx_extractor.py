@@ -21,6 +21,9 @@ def extract_docx(path: str | Path) -> ExtractResult:
             continue
         segments.append(Segment(text=text, location=current_heading))
 
+    # python-docx's document.paragraphs excludes table content, so tables are read
+    # separately. They are appended after all paragraphs (not interleaved in document
+    # order) and get a generic "Table N" location.
     for index, table in enumerate(document.tables, start=1):
         for row in table.rows:
             for cell in row.cells:
