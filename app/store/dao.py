@@ -125,16 +125,17 @@ def insert_chunk(conn: sqlite3.Connection, *, document_id: int, text: str,
     return int(cur.lastrowid)
 
 
+def _row_to_chunk(row: sqlite3.Row) -> Chunk:
+    emb = deserialize_vector(row["embedding"]).tolist() if row["embedding"] else None
+    return Chunk(id=row["id"], document_id=row["document_id"], text=row["text"],
+                 location=row["location"], embedding=emb)
+
+
 def list_chunks(conn: sqlite3.Connection, document_id: int) -> list[Chunk]:
     rows = conn.execute(
         "SELECT * FROM chunks WHERE document_id = ? ORDER BY id", (document_id,)
     ).fetchall()
-    out = []
-    for r in rows:
-        emb = deserialize_vector(r["embedding"]).tolist() if r["embedding"] else None
-        out.append(Chunk(id=r["id"], document_id=r["document_id"], text=r["text"],
-                         location=r["location"], embedding=emb))
-    return out
+    return [_row_to_chunk(r) for r in rows]
 
 
 def get_document(conn: sqlite3.Connection, document_id: int) -> Document | None:
@@ -158,12 +159,7 @@ def list_course_chunks(conn: sqlite3.Connection, course_id: int) -> list[Chunk]:
         "WHERE d.course_id = ? ORDER BY c.id",
         (course_id,),
     ).fetchall()
-    out = []
-    for r in rows:
-        emb = deserialize_vector(r["embedding"]).tolist() if r["embedding"] else None
-        out.append(Chunk(id=r["id"], document_id=r["document_id"], text=r["text"],
-                         location=r["location"], embedding=emb))
-    return out
+    return [_row_to_chunk(r) for r in rows]
 
 
 def insert_suggestion(conn: sqlite3.Connection, *, course_id: int, standard_id: int,

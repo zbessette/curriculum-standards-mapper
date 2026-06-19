@@ -44,6 +44,8 @@ def match_course(conn: sqlite3.Connection, *, course_id: int, framework_id: int,
     Idempotent: refreshes only `pending` rows; never overwrites accept/reject decisions.
     Returns the number of suggestions written.
     """
+    if engine_mode == "thorough" and chat_client is None:
+        raise ValueError("chat_client is required when engine_mode='thorough'")
     standards = [s for s in dao.list_standards(conn, framework_id)
                  if s.level == 1 and s.embedding is not None]
     chunks = [c for c in dao.list_course_chunks(conn, course_id) if c.embedding is not None]

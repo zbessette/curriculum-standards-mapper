@@ -71,6 +71,13 @@ def test_thorough_mode_keeps_verified(tmp_path):
     assert sugg[0].engine_mode == "thorough"
 
 
+def test_thorough_without_chat_client_raises(tmp_path):
+    conn, fid, cid, s_net = _seed(tmp_path)
+    with pytest.raises(ValueError):
+        match_course(conn, course_id=cid, framework_id=fid,
+                     engine_mode="thorough", settings=_Settings())
+
+
 def test_rerun_preserves_human_decisions(tmp_path):
     conn, fid, cid, s_net = _seed(tmp_path)
     match_course(conn, course_id=cid, framework_id=fid, engine_mode="fast", settings=_Settings())

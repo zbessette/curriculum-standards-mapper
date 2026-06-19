@@ -88,7 +88,7 @@ def main(argv: list[str]) -> int:
             chat_client.close()
 
     summary = summarize_suggestions(dao.list_suggestions_for_course(conn, course.id))
-    print(f"Wrote {written} new suggestions. Current totals: {summary}")
+    print(f"Wrote {written} new suggestions. All suggestions for the course: {summary}")
     return 0
 
 
