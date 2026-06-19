@@ -3,7 +3,7 @@ from __future__ import annotations
 import sqlite3
 
 from app.store.db import serialize_vector, deserialize_vector
-from app.store.models import Framework, Standard, Course, Document, Chunk
+from app.store.models import Framework, Standard, Course, Document, Chunk, Suggestion
 
 
 def insert_framework(
@@ -150,3 +150,54 @@ def count_chunks(conn: sqlite3.Connection, document_id: int) -> int:
             "SELECT count(*) FROM chunks WHERE document_id = ?", (document_id,)
         ).fetchone()[0]
     )
+
+
+def list_course_chunks(conn: sqlite3.Connection, course_id: int) -> list[Chunk]:
+    rows = conn.execute(
+        "SELECT c.* FROM chunks c JOIN documents d ON c.document_id = d.id "
+        "WHERE d.course_id = ? ORDER BY c.id",
+        (course_id,),
+    ).fetchall()
+    out = []
+    for r in rows:
+        emb = deserialize_vector(r["embedding"]).tolist() if r["embedding"] else None
+        out.append(Chunk(id=r["id"], document_id=r["document_id"], text=r["text"],
+                         location=r["location"], embedding=emb))
+    return out
+
+
+def insert_suggestion(conn: sqlite3.Connection, *, course_id: int, standard_id: int,
+                      chunk_id: int | None, similarity: float | None,
+                      verdict: str | None, rationale: str | None,
+                      confidence_band: str | None, status: str,
+                      engine_mode: str | None) -> int:
+    cur = conn.execute(
+        "INSERT INTO suggestions (course_id, standard_id, chunk_id, similarity, verdict, "
+        "rationale, confidence_band, status, engine_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (course_id, standard_id, chunk_id, similarity, verdict, rationale,
+         confidence_band, status, engine_mode),
+    )
+    return int(cur.lastrowid)
+
+
+def delete_pending_suggestions_for_course(conn: sqlite3.Connection, course_id: int) -> int:
+    cur = conn.execute(
+        "DELETE FROM suggestions WHERE course_id = ? AND status = 'pending'", (course_id,)
+    )
+    return cur.rowcount
+
+
+def _row_to_suggestion(row: sqlite3.Row) -> Suggestion:
+    return Suggestion(
+        id=row["id"], course_id=row["course_id"], standard_id=row["standard_id"],
+        chunk_id=row["chunk_id"], similarity=row["similarity"], verdict=row["verdict"],
+        rationale=row["rationale"], confidence_band=row["confidence_band"],
+        status=row["status"], engine_mode=row["engine_mode"],
+    )
+
+
+def list_suggestions_for_course(conn: sqlite3.Connection, course_id: int) -> list[Suggestion]:
+    rows = conn.execute(
+        "SELECT * FROM suggestions WHERE course_id = ? ORDER BY id", (course_id,)
+    ).fetchall()
+    return [_row_to_suggestion(r) for r in rows]

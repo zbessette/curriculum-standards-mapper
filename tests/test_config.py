@@ -38,3 +38,10 @@ def test_chunk_settings_defaults_and_overrides(monkeypatch):
     s2 = get_settings()
     assert s2.chunk_max_chars == 500
     assert s2.chunk_overlap == 50
+
+
+def test_evidence_per_standard_setting(monkeypatch):
+    from app.config import get_settings
+    assert get_settings().evidence_per_standard == 3
+    monkeypatch.setenv("SMT_EVIDENCE_PER_STANDARD", "5")
+    assert get_settings().evidence_per_standard == 5

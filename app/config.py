@@ -19,6 +19,7 @@ class Settings:
     top_k: int = 5
     chunk_max_chars: int = 800
     chunk_overlap: int = 100
+    evidence_per_standard: int = 3
 
 
 def get_settings() -> Settings:
@@ -48,4 +49,6 @@ def get_settings() -> Settings:
         kwargs["chunk_max_chars"] = int(v)
     if v := os.environ.get("SMT_CHUNK_OVERLAP"):
         kwargs["chunk_overlap"] = int(v)
+    if v := os.environ.get("SMT_EVIDENCE_PER_STANDARD"):
+        kwargs["evidence_per_standard"] = int(v)
     return Settings(**kwargs)

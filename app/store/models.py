@@ -49,3 +49,17 @@ class Chunk:
     text: str
     location: str | None = None
     embedding: list[float] | None = None
+
+
+@dataclass
+class Suggestion:
+    id: int
+    course_id: int
+    standard_id: int
+    chunk_id: int | None
+    similarity: float | None
+    verdict: str | None
+    rationale: str | None
+    confidence_band: str | None
+    status: str
+    engine_mode: str | None
