@@ -1,0 +1,28 @@
+# Brainstorming mockups / scratch
+.superpowers/
+
+# Local database & uploaded curricula — keep curriculum content out of git
+*.db
+*.sqlite
+*.sqlite3
+/data/
+/uploads/
+
+# Python (uv-managed)
+.venv/
+__pycache__/
+*.py[cod]
+.python-version
+
+# Env / secrets
+.env
+.env.*
+
+# OS / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Frontend build artifacts (Tailwind standalone CLI output)
+/static/dist/
