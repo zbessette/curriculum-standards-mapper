@@ -45,3 +45,15 @@ def test_home_lists_courses(tmp_path, monkeypatch):
     resp = client.get("/")
     assert resp.status_code == 200
     assert "Networking I" in resp.text
+
+
+def test_review_unknown_course_404(tmp_path, monkeypatch):
+    fid, cid, sid, suid = _seed(tmp_path, monkeypatch)
+    client = TestClient(create_app())
+    assert client.get(f"/review?course_id=9999&framework_id={fid}").status_code == 404
+
+
+def test_standard_fragment_unknown_404(tmp_path, monkeypatch):
+    fid, cid, sid, suid = _seed(tmp_path, monkeypatch)
+    client = TestClient(create_app())
+    assert client.get(f"/review/standard/9999?course_id={cid}").status_code == 404
