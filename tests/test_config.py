@@ -26,3 +26,15 @@ def test_data_dir_override(monkeypatch, tmp_path):
     s = get_settings()
     assert s.db_path == tmp_path / "standards.db"
     assert s.uploads_dir == tmp_path / "uploads"
+
+
+def test_chunk_settings_defaults_and_overrides(monkeypatch):
+    from app.config import get_settings
+    s = get_settings()
+    assert s.chunk_max_chars == 800
+    assert s.chunk_overlap == 100
+    monkeypatch.setenv("SMT_CHUNK_MAX_CHARS", "500")
+    monkeypatch.setenv("SMT_CHUNK_OVERLAP", "50")
+    s2 = get_settings()
+    assert s2.chunk_max_chars == 500
+    assert s2.chunk_overlap == 50

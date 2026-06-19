@@ -22,3 +22,30 @@ class Standard:
     parent_id: int | None = None
     level: int = 0
     embedding: list[float] | None = None
+
+
+@dataclass
+class Course:
+    id: int
+    name: str
+    created_at: str | None = None
+
+
+@dataclass
+class Document:
+    id: int
+    course_id: int
+    filename: str
+    type: str | None = None
+    path: str | None = None
+    file_hash: str | None = None
+    extract_quality: str | None = None
+
+
+@dataclass
+class Chunk:
+    id: int
+    document_id: int
+    text: str
+    location: str | None = None
+    embedding: list[float] | None = None

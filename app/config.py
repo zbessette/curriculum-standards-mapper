@@ -17,6 +17,8 @@ class Settings:
     sim_med: float = 0.68
     sim_floor: float = 0.55
     top_k: int = 5
+    chunk_max_chars: int = 800
+    chunk_overlap: int = 100
 
 
 def get_settings() -> Settings:
@@ -42,4 +44,8 @@ def get_settings() -> Settings:
         kwargs["sim_floor"] = float(v)
     if v := os.environ.get("SMT_TOP_K"):
         kwargs["top_k"] = int(v)
+    if v := os.environ.get("SMT_CHUNK_MAX_CHARS"):
+        kwargs["chunk_max_chars"] = int(v)
+    if v := os.environ.get("SMT_CHUNK_OVERLAP"):
+        kwargs["chunk_overlap"] = int(v)
     return Settings(**kwargs)

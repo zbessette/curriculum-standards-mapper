@@ -3,7 +3,7 @@ from __future__ import annotations
 import sqlite3
 
 from app.store.db import serialize_vector, deserialize_vector
-from app.store.models import Framework, Standard
+from app.store.models import Framework, Standard, Course, Document, Chunk
 
 
 def insert_framework(
@@ -67,3 +67,71 @@ def list_standards(conn: sqlite3.Connection, framework_id: int) -> list[Standard
         "SELECT * FROM standards WHERE framework_id = ? ORDER BY id", (framework_id,)
     ).fetchall()
     return [_row_to_standard(r) for r in rows]
+
+
+def insert_course(conn: sqlite3.Connection, name: str,
+                  created_at: str | None = None) -> int:
+    cur = conn.execute(
+        "INSERT INTO courses (name, created_at) VALUES (?, ?)", (name, created_at)
+    )
+    return int(cur.lastrowid)
+
+
+def find_course_by_name(conn: sqlite3.Connection, name: str) -> Course | None:
+    row = conn.execute("SELECT * FROM courses WHERE name = ?", (name,)).fetchone()
+    return Course(id=row["id"], name=row["name"], created_at=row["created_at"]) if row else None
+
+
+def list_courses(conn: sqlite3.Connection) -> list[Course]:
+    rows = conn.execute("SELECT * FROM courses ORDER BY id").fetchall()
+    return [Course(id=r["id"], name=r["name"], created_at=r["created_at"]) for r in rows]
+
+
+def _row_to_document(row: sqlite3.Row) -> Document:
+    return Document(
+        id=row["id"], course_id=row["course_id"], filename=row["filename"],
+        type=row["type"], path=row["path"], file_hash=row["file_hash"],
+        extract_quality=row["extract_quality"],
+    )
+
+
+def insert_document(conn: sqlite3.Connection, *, course_id: int, filename: str,
+                    doc_type: str | None, path: str | None, file_hash: str | None,
+                    extract_quality: str | None) -> int:
+    cur = conn.execute(
+        "INSERT INTO documents (course_id, filename, type, path, file_hash, extract_quality) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (course_id, filename, doc_type, path, file_hash, extract_quality),
+    )
+    return int(cur.lastrowid)
+
+
+def find_document_by_hash(conn: sqlite3.Connection, course_id: int,
+                          file_hash: str) -> Document | None:
+    row = conn.execute(
+        "SELECT * FROM documents WHERE course_id = ? AND file_hash = ?",
+        (course_id, file_hash),
+    ).fetchone()
+    return _row_to_document(row) if row else None
+
+
+def insert_chunk(conn: sqlite3.Connection, *, document_id: int, text: str,
+                 location: str | None, embedding: list[float] | None) -> int:
+    blob = serialize_vector(embedding) if embedding is not None else None
+    cur = conn.execute(
+        "INSERT INTO chunks (document_id, text, location, embedding) VALUES (?, ?, ?, ?)",
+        (document_id, text, location, blob),
+    )
+    return int(cur.lastrowid)
+
+
+def list_chunks(conn: sqlite3.Connection, document_id: int) -> list[Chunk]:
+    rows = conn.execute(
+        "SELECT * FROM chunks WHERE document_id = ? ORDER BY id", (document_id,)
+    ).fetchall()
+    out = []
+    for r in rows:
+        emb = deserialize_vector(r["embedding"]).tolist() if r["embedding"] else None
+        out.append(Chunk(id=r["id"], document_id=r["document_id"], text=r["text"],
+                         location=r["location"], embedding=emb))
+    return out
