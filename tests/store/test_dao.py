@@ -39,5 +39,8 @@ def test_standards_store_embedding_and_are_searchable(tmp_path):
     idx = NumpyVectorIndex()
     for s in standards:
         idx.add(s.id, s.embedding)
-    top = idx.search(emb.embed("configure a small network topology"), k=1)
-    assert top[0][0] == s1   # closest standard is the topology one
+    # Fake embeddings are deterministic but NOT semantic, so query with the exact
+    # stored text — its vector is identical, guaranteeing a top-1 match. This tests
+    # the store→deserialize→index→search path, not semantic quality.
+    top = idx.search(emb.embed("network topology"), k=1)
+    assert top[0][0] == s1
