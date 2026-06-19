@@ -3,12 +3,13 @@ from __future__ import annotations
 from contextlib import contextmanager
 from pathlib import Path
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from app.config import get_settings
 from app.coverage.compute import build_coverage
+from app.coverage.exports import coverage_to_csv, coverage_to_pdf, coverage_to_xlsx
 from app.store import dao
 from app.store.db import connect, init_schema
 from app.web.review_view import build_evidence, build_review_view
@@ -98,3 +99,31 @@ def accept(request: Request, suggestion_id: int, course_id: int):
 @router.post("/suggestions/{suggestion_id}/reject", response_class=HTMLResponse)
 def reject(request: Request, suggestion_id: int, course_id: int):
     return _decide(request, suggestion_id, course_id, "rejected")
+
+
+_EXPORTS = {
+    "csv": ("text/csv", "coverage.csv"),
+    "xlsx": ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+             "coverage.xlsx"),
+    "pdf": ("application/pdf", "coverage.pdf"),
+}
+
+
+@router.get("/export/{fmt}")
+def export(fmt: str, framework_id: int):
+    if fmt not in _EXPORTS:
+        return Response("unknown format", status_code=404)
+    media_type, filename = _EXPORTS[fmt]
+    with _db() as conn:
+        try:
+            cov = build_coverage(conn, framework_id=framework_id)
+        except KeyError:
+            return Response("Framework not found", status_code=404)
+        if fmt == "csv":
+            data = coverage_to_csv(conn, cov)
+        elif fmt == "xlsx":
+            data = coverage_to_xlsx(conn, cov)
+        else:
+            data = coverage_to_pdf(cov)
+    return Response(content=data, media_type=media_type,
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})

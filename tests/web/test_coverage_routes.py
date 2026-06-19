@@ -40,3 +40,15 @@ def test_coverage_unknown_framework_404(tmp_path, monkeypatch):
     conn = connect(tmp_path / "standards.db"); init_schema(conn); conn.commit()
     client = TestClient(create_app())
     assert client.get("/coverage?framework_id=9999").status_code == 404
+
+
+def test_exports_download(tmp_path, monkeypatch):
+    fid, cid = _seed(tmp_path, monkeypatch)
+    client = TestClient(create_app())
+    csv_resp = client.get(f"/export/csv?framework_id={fid}")
+    assert csv_resp.status_code == 200 and b"course" in csv_resp.content[:20]
+    xlsx_resp = client.get(f"/export/xlsx?framework_id={fid}")
+    assert xlsx_resp.status_code == 200 and xlsx_resp.content[:2] == b"PK"
+    pdf_resp = client.get(f"/export/pdf?framework_id={fid}")
+    assert pdf_resp.status_code == 200 and pdf_resp.content[:4] == b"%PDF"
+    assert client.get("/export/bogus?framework_id=1").status_code == 404
