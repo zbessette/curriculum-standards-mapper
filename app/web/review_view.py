@@ -1,11 +1,19 @@
 from __future__ import annotations
 
+import re
+import sqlite3
 from dataclasses import dataclass
 
 from app.store import dao
 from app.store.models import Chunk, Course, Framework, Standard, Suggestion
 
 _BAND_ORDER = {"high": 0, "med": 1, "low": 2}
+
+
+def _code_sort_key(code: str) -> tuple:
+    """Natural sort: '1.2' < '1.10' < '2.1' (numeric segments compared as ints)."""
+    return tuple(int(part) if part.isdigit() else part
+                 for part in re.split(r"(\d+)", code) if part)
 
 
 @dataclass
@@ -43,7 +51,7 @@ def _evidence_sort_key(item: EvidenceItem) -> tuple[int, float]:
     return (band, -(item.suggestion.similarity or 0.0))
 
 
-def build_evidence(conn, *, course_id: int, standard_id: int) -> tuple[Standard | None, list[EvidenceItem]]:
+def build_evidence(conn: sqlite3.Connection, *, course_id: int, standard_id: int) -> tuple[Standard | None, list[EvidenceItem]]:
     standard = dao.get_standard(conn, standard_id)
     chunks = {c.id: c for c in dao.list_course_chunks(conn, course_id)}
     items = [
@@ -55,7 +63,7 @@ def build_evidence(conn, *, course_id: int, standard_id: int) -> tuple[Standard 
     return standard, items
 
 
-def build_review_view(conn, *, course_id: int, framework_id: int,
+def build_review_view(conn: sqlite3.Connection, *, course_id: int, framework_id: int,
                       selected_standard_id: int | None = None) -> ReviewView:
     course = dao.get_course(conn, course_id)
     framework = dao.get_framework(conn, framework_id)
@@ -77,7 +85,7 @@ def build_review_view(conn, *, course_id: int, framework_id: int,
         strand_map.setdefault(standard.strand or "Other", []).append(row)
 
     for rows in strand_map.values():
-        rows.sort(key=lambda r: r.standard.code)
+        rows.sort(key=lambda r: _code_sort_key(r.standard.code))
     strands = sorted(strand_map.items(), key=lambda kv: kv[0])
 
     if selected_standard_id is None:

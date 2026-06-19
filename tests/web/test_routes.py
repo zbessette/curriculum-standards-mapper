@@ -57,3 +57,9 @@ def test_standard_fragment_unknown_404(tmp_path, monkeypatch):
     fid, cid, sid, suid = _seed(tmp_path, monkeypatch)
     client = TestClient(create_app())
     assert client.get(f"/review/standard/9999?course_id={cid}").status_code == 404
+
+
+def test_review_unknown_framework_404(tmp_path, monkeypatch):
+    fid, cid, sid, suid = _seed(tmp_path, monkeypatch)
+    client = TestClient(create_app())
+    assert client.get(f"/review?course_id={cid}&framework_id=9999").status_code == 404

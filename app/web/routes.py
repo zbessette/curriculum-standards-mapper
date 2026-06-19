@@ -42,8 +42,11 @@ def home(request: Request):
 def review(request: Request, course_id: int, framework_id: int,
            standard_id: int | None = None):
     with _db() as conn:
-        view = build_review_view(conn, course_id=course_id, framework_id=framework_id,
-                                 selected_standard_id=standard_id)
+        try:
+            view = build_review_view(conn, course_id=course_id, framework_id=framework_id,
+                                     selected_standard_id=standard_id)
+        except KeyError:
+            return HTMLResponse("Framework not found", status_code=404)
         if view.course is None:
             return HTMLResponse("Course not found", status_code=404)
         return _TEMPLATES.TemplateResponse(request, "review.html", {"view": view})

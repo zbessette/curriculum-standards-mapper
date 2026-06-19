@@ -53,3 +53,23 @@ def test_build_evidence_for_specific_standard(tmp_path):
     assert len(evidence) == 1
     assert evidence[0].suggestion.confidence_band == "med"
     assert evidence[0].chunk.location == "p.1"
+
+
+def test_standard_codes_sort_naturally(tmp_path):
+    conn = connect(tmp_path / "t.db")
+    init_schema(conn)
+    fid = dao.insert_framework(conn, name="F")
+    cid = dao.insert_course(conn, name="C")
+    did = dao.insert_document(conn, course_id=cid, filename="f", doc_type="pdf",
+                              path="/f", file_hash="h", extract_quality="ok")
+    ch = dao.insert_chunk(conn, document_id=did, text="t", location="p.1", embedding=[0.1] * 4)
+    for code in ["1.10", "1.2", "2.1"]:
+        s = dao.insert_standard(conn, framework_id=fid, code=code, text=code,
+                                strand="S", level=1)
+        dao.insert_suggestion(conn, course_id=cid, standard_id=s, chunk_id=ch, similarity=0.6,
+                              verdict=None, rationale=None, confidence_band="low",
+                              status="pending", engine_mode="fast")
+    conn.commit()
+    view = build_review_view(conn, course_id=cid, framework_id=fid)
+    codes = [row.standard.code for _, rows in view.strands for row in rows]
+    assert codes == ["1.2", "1.10", "2.1"]
