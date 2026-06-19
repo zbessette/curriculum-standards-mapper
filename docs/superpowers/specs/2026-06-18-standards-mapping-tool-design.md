@@ -57,7 +57,7 @@ A single local Python service with a browser UI at `localhost`.
           │               │
       ┌───▼───┐       ┌────▼──────────────┐
       │Ollama │       │ SQLite (one file) │
-      │(local)│       │   + sqlite-vec    │
+      │(local)│       │  (numpy search)   │
       └───────┘       └───────────────────┘
 ```
 
@@ -70,7 +70,7 @@ A single local Python service with a browser UI at `localhost`.
 | AI runtime | Ollama | Embeddings + optional chat model |
 | Embeddings | `mxbai-embed-large` (default), `nomic-embed-text` (light) | Swappable |
 | Chat model (optional) | `qwen2.5:7b` or `llama3.1:8b` | Only for Thorough mode |
-| Storage | SQLite + `sqlite-vec` | One file; vectors inline; zero infra |
+| Storage | SQLite (+ in-process numpy search) | One file; embeddings as float32 BLOBs; `VectorIndex` interface keeps `sqlite-vec` a drop-in later |
 | PDF parsing | PyMuPDF | Text + layout |
 | Word parsing | python-docx | Curricula **and** the standards `.docx` |
 | OCR fallback | Tesseract (e.g. via `ocrmypdf`/`pytesseract`) | Scanned PDFs; flagged "verify" |
@@ -111,7 +111,7 @@ Adding a new framework touches **only** `corpus`.
 1. **Ingest** — parse → clean → chunk (by heading/paragraph, size caps + light overlap),
    keeping each chunk's location.
 2. **Embed** — embed each chunk (Ollama). Standards pre-embedded at framework import.
-3. **Retrieve** — for each chunk, vector-search top-K nearest standards (`sqlite-vec`).
+3. **Retrieve** — for each chunk, vector-search top-K nearest standards (in-process numpy, behind a `VectorIndex` interface).
 4. **Verify + justify** *(Thorough mode only)* — local LLM judges each promising pair
    (yes/partial/no + one-sentence rationale), removing embedding false-positives.
 5. **Store** suggestions (best evidence per course↔standard), `status = pending`.
