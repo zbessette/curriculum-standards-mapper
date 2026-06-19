@@ -19,3 +19,10 @@ def test_env_overrides(monkeypatch):
     s = get_settings()
     assert s.embedding_model == "nomic-embed-text"
     assert s.top_k == 8
+
+
+def test_data_dir_override(monkeypatch, tmp_path):
+    monkeypatch.setenv("SMT_DATA_DIR", str(tmp_path))
+    s = get_settings()
+    assert s.db_path == tmp_path / "standards.db"
+    assert s.uploads_dir == tmp_path / "uploads"

@@ -4,13 +4,11 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-DATA_DIR = Path(os.environ.get("SMT_DATA_DIR", "data"))
-
 
 @dataclass
 class Settings:
-    db_path: Path = field(default_factory=lambda: DATA_DIR / "standards.db")
-    uploads_dir: Path = field(default_factory=lambda: DATA_DIR / "uploads")
+    db_path: Path = field(default_factory=lambda: Path("data") / "standards.db")
+    uploads_dir: Path = field(default_factory=lambda: Path("data") / "uploads")
     ollama_host: str = "http://localhost:11434"
     embedding_model: str = "mxbai-embed-large"
     chat_model: str = "qwen2.5:7b"
@@ -22,14 +20,26 @@ class Settings:
 
 
 def get_settings() -> Settings:
-    """Build Settings, applying SMT_* environment overrides."""
-    return Settings(
-        ollama_host=os.environ.get("SMT_OLLAMA_HOST", "http://localhost:11434"),
-        embedding_model=os.environ.get("SMT_EMBEDDING_MODEL", "mxbai-embed-large"),
-        chat_model=os.environ.get("SMT_CHAT_MODEL", "qwen2.5:7b"),
-        default_engine_mode=os.environ.get("SMT_ENGINE_MODE", "auto"),
-        sim_high=float(os.environ.get("SMT_SIM_HIGH", "0.80")),
-        sim_med=float(os.environ.get("SMT_SIM_MED", "0.68")),
-        sim_floor=float(os.environ.get("SMT_SIM_FLOOR", "0.55")),
-        top_k=int(os.environ.get("SMT_TOP_K", "5")),
-    )
+    """Build Settings, applying SMT_* environment overrides (read at call time)."""
+    kwargs: dict = {}
+    data_dir = os.environ.get("SMT_DATA_DIR")
+    if data_dir:
+        kwargs["db_path"] = Path(data_dir) / "standards.db"
+        kwargs["uploads_dir"] = Path(data_dir) / "uploads"
+    if v := os.environ.get("SMT_OLLAMA_HOST"):
+        kwargs["ollama_host"] = v
+    if v := os.environ.get("SMT_EMBEDDING_MODEL"):
+        kwargs["embedding_model"] = v
+    if v := os.environ.get("SMT_CHAT_MODEL"):
+        kwargs["chat_model"] = v
+    if v := os.environ.get("SMT_ENGINE_MODE"):
+        kwargs["default_engine_mode"] = v
+    if v := os.environ.get("SMT_SIM_HIGH"):
+        kwargs["sim_high"] = float(v)
+    if v := os.environ.get("SMT_SIM_MED"):
+        kwargs["sim_med"] = float(v)
+    if v := os.environ.get("SMT_SIM_FLOOR"):
+        kwargs["sim_floor"] = float(v)
+    if v := os.environ.get("SMT_TOP_K"):
+        kwargs["top_k"] = int(v)
+    return Settings(**kwargs)

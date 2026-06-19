@@ -1,7 +1,7 @@
 [project]
 name = "standards-mapping"
 version = "0.1.0"
-description = "Add your description here"
+description = "Local, AI-assisted tool to map curricula to education standards."
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.137.2",

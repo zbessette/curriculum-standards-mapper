@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sqlite3
 from pathlib import Path
+from typing import Sequence
 
 import numpy as np
 
@@ -79,7 +80,7 @@ def init_schema(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
-def serialize_vector(vec) -> bytes:
+def serialize_vector(vec: Sequence[float] | np.ndarray) -> bytes:
     return np.asarray(vec, dtype=np.float32).tobytes()
 
 

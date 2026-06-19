@@ -1,4 +1,7 @@
+import sqlite3
+
 import numpy as np
+import pytest
 from app.store.db import connect, init_schema, serialize_vector, deserialize_vector
 
 
@@ -18,15 +21,11 @@ def test_schema_creates_expected_tables(tmp_path):
 def test_foreign_keys_enforced(tmp_path):
     conn = connect(tmp_path / "t.db")
     init_schema(conn)
-    import sqlite3
-    try:
+    with pytest.raises(sqlite3.IntegrityError):
         conn.execute(
             "INSERT INTO standards (framework_id, code, text) VALUES (999, 'x', 'y')"
         )
         conn.commit()
-        assert False, "expected FK violation"
-    except sqlite3.IntegrityError:
-        pass
 
 
 def test_vector_roundtrip():
