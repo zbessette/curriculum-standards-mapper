@@ -63,6 +63,10 @@ CREATE TABLE IF NOT EXISTS suggestions (
     engine_mode    TEXT,
     UNIQUE(course_id, standard_id, chunk_id)
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_suggestions_no_chunk
+    ON suggestions(course_id, standard_id)
+    WHERE chunk_id IS NULL;
 """
 
 
