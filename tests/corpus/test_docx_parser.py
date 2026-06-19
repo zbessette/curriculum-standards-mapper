@@ -35,3 +35,22 @@ def test_parses_real_dese_framework():
     } <= strands
     assert all("Sample Performance" not in s.strand for s in out)
     assert sum(len(s.skills) for s in out) > 100   # many skills overall
+
+
+def test_inline_skills_label_and_case_insensitive_credentials(tmp_path):
+    import docx
+
+    doc = docx.Document()
+    doc.add_paragraph("Networking Standards", style="Heading 2")
+    doc.add_paragraph("Standard 1: Foo", style="Heading 3")
+    doc.add_paragraph("Students will be able to foo.", style="Normal")
+    doc.add_paragraph("aligned credentials: CompTIA A+", style="Normal")  # lowercase
+    doc.add_paragraph("Skills: First inline skill.", style="Normal")       # inline skill
+    doc.add_paragraph("Second skill.", style="Normal")
+    path = tmp_path / "inline.docx"
+    doc.save(str(path))
+
+    out = parse_docx(path)
+    assert len(out) == 1
+    assert out[0].skills == ["First inline skill.", "Second skill."]
+    assert out[0].objective == "Students will be able to foo."   # credentials line excluded

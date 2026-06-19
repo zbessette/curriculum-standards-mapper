@@ -59,8 +59,11 @@ def parse_docx(path: str | Path) -> list[ParsedStandard]:
 
         if text.lower().startswith("skills:"):
             collecting_skills = True
+            inline_skill = text[len("skills:"):].strip()
+            if inline_skill:  # handle "Skills: <first skill>" on one line
+                current.skills.append(inline_skill)
             continue
-        if text.startswith("Aligned Credentials"):
+        if text.lower().startswith("aligned credentials"):
             continue
 
         if collecting_skills:
