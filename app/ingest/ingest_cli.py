@@ -31,24 +31,27 @@ def main(argv: list[str]) -> int:
         course_id = course.id
 
     print(f"Ingesting into course '{course_name}' (#{course_id}):")
+    exit_code = 0
     with OllamaEmbeddingClient(
         model=settings.embedding_model, host=settings.ollama_host
     ) as embed_client:
         for file_path in file_paths:
-            document_id = ingest_document(
-                conn, embed_client, course_id=course_id, path=file_path,
-                max_chars=settings.chunk_max_chars, overlap=settings.chunk_overlap,
-            )
-            row = conn.execute(
-                "SELECT filename, extract_quality FROM documents WHERE id = ?",
-                (document_id,),
-            ).fetchone()
-            n_chunks = len(dao.list_chunks(conn, document_id))
+            try:
+                document_id = ingest_document(
+                    conn, embed_client, course_id=course_id, path=file_path,
+                    max_chars=settings.chunk_max_chars, overlap=settings.chunk_overlap,
+                )
+            except Exception as exc:  # continue-on-error: report and keep going
+                exit_code = 1
+                print(f"  {file_path}: ERROR — {exc}", file=sys.stderr)
+                continue
+            document = dao.get_document(conn, document_id)
+            n_chunks = dao.count_chunks(conn, document_id)
             print(build_report_line(
-                filename=row["filename"], quality=row["extract_quality"],
+                filename=document.filename, quality=document.extract_quality,
                 n_chunks=n_chunks,
             ))
-    return 0
+    return exit_code
 
 
 if __name__ == "__main__":

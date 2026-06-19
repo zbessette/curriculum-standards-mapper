@@ -135,3 +135,18 @@ def list_chunks(conn: sqlite3.Connection, document_id: int) -> list[Chunk]:
         out.append(Chunk(id=r["id"], document_id=r["document_id"], text=r["text"],
                          location=r["location"], embedding=emb))
     return out
+
+
+def get_document(conn: sqlite3.Connection, document_id: int) -> Document | None:
+    row = conn.execute(
+        "SELECT * FROM documents WHERE id = ?", (document_id,)
+    ).fetchone()
+    return _row_to_document(row) if row else None
+
+
+def count_chunks(conn: sqlite3.Connection, document_id: int) -> int:
+    return int(
+        conn.execute(
+            "SELECT count(*) FROM chunks WHERE document_id = ?", (document_id,)
+        ).fetchone()[0]
+    )

@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS documents (
     type            TEXT,
     path            TEXT,
     file_hash       TEXT,
-    extract_quality TEXT
+    extract_quality TEXT,
+    UNIQUE(course_id, file_hash)
 );
 
 CREATE TABLE IF NOT EXISTS chunks (

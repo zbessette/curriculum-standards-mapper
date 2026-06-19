@@ -46,3 +46,31 @@ def test_chunk_insert_and_list_roundtrip(tmp_path):
     assert len(chunks) == 1
     assert chunks[0].text == "alpha" and chunks[0].location == "p.1"
     assert chunks[0].embedding is not None and len(chunks[0].embedding) == 8
+
+
+def test_get_document_and_count_chunks(tmp_path):
+    conn = _conn(tmp_path)
+    emb = FakeEmbeddingClient(dim=8)
+    cid = dao.insert_course(conn, name="C")
+    did = dao.insert_document(conn, course_id=cid, filename="f", doc_type="pdf",
+                              path="/f", file_hash="h", extract_quality="ok")
+    dao.insert_chunk(conn, document_id=did, text="a", location="p.1", embedding=emb.embed("a"))
+    dao.insert_chunk(conn, document_id=did, text="b", location="p.1", embedding=emb.embed("b"))
+    conn.commit()
+    assert dao.get_document(conn, did).filename == "f"
+    assert dao.get_document(conn, 999) is None
+    assert dao.count_chunks(conn, did) == 2
+
+
+def test_duplicate_document_hash_rejected(tmp_path):
+    import sqlite3
+    import pytest
+    conn = _conn(tmp_path)
+    cid = dao.insert_course(conn, name="C")
+    dao.insert_document(conn, course_id=cid, filename="f", doc_type="pdf",
+                        path="/f", file_hash="h", extract_quality="ok")
+    conn.commit()
+    with pytest.raises(sqlite3.IntegrityError):
+        dao.insert_document(conn, course_id=cid, filename="f2", doc_type="pdf",
+                            path="/f2", file_hash="h", extract_quality="ok")
+        conn.commit()
