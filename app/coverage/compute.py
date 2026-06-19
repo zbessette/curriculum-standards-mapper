@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 import sqlite3
 from dataclasses import dataclass
+from typing import Literal
 
 from app.store import dao
 from app.store.models import Course, Framework, Standard
@@ -10,7 +11,7 @@ from app.store.models import Course, Framework, Standard
 
 @dataclass
 class MatrixCell:
-    status: str  # "covered" | "suggested" | "none"
+    status: Literal["covered", "suggested", "none"]
 
 
 @dataclass
@@ -67,6 +68,11 @@ def _pct(covered: int, total: int) -> float:
 
 
 def build_coverage(conn: sqlite3.Connection, *, framework_id: int) -> Coverage:
+    """Compute coverage of a framework's leaf skills from accepted/pending suggestions.
+
+    A leaf (level 1) is 'covered' if it has an accepted suggestion in ANY course.
+    Raises KeyError if framework_id does not exist.
+    """
     framework = dao.get_framework(conn, framework_id)
     courses = dao.list_courses(conn)
     standards = dao.list_standards(conn, framework_id)
@@ -81,6 +87,8 @@ def build_coverage(conn: sqlite3.Connection, *, framework_id: int) -> Coverage:
     accepted = {(s.course_id, s.standard_id) for s in suggestions if s.status == "accepted"}
     pending = {(s.course_id, s.standard_id) for s in suggestions if s.status == "pending"}
     accepted_leaf_ids = {sid for (_cid, sid) in accepted if sid in leaf_ids}
+    # NOTE: pending/accepted leaf sets collapse across courses, so GapItem.has_pending
+    # reflects a pending suggestion in ANY course (correct for the all-courses dashboard).
     pending_leaf_ids = {sid for (_cid, sid) in pending if sid in leaf_ids}
 
     total_leaves = len(leaves)

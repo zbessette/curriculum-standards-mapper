@@ -65,3 +65,16 @@ def test_per_course_coverage(tmp_path):
     assert by_course["Networking I"].covered == 1
     assert by_course["Cyber"].covered == 0
     assert by_course["Networking I"].total == 3
+
+
+def test_empty_framework_returns_zeros(tmp_path):
+    conn = connect(tmp_path / "empty.db")
+    init_schema(conn)
+    fid = dao.insert_framework(conn, name="Empty")
+    conn.commit()
+    cov = build_coverage(conn, framework_id=fid)
+    assert cov.total_leaves == 0
+    assert cov.covered_leaves == 0
+    assert cov.gap_count == 0
+    assert cov.overall_pct == 0.0
+    assert cov.matrix == [] and cov.gaps == [] and cov.strands == []
