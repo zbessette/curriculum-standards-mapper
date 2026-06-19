@@ -18,6 +18,7 @@ class OllamaEmbeddingClient:
     ) -> None:
         self.model = model
         self.host = host.rstrip("/")
+        self._owns_client = client is None
         self._client = client or httpx.Client(timeout=60.0)
 
     def embed(self, text: str) -> list[float]:
@@ -27,3 +28,14 @@ class OllamaEmbeddingClient:
         )
         resp.raise_for_status()
         return resp.json()["embedding"]
+
+    def close(self) -> None:
+        """Close the underlying HTTP client only if we created it."""
+        if self._owns_client:
+            self._client.close()
+
+    def __enter__(self) -> "OllamaEmbeddingClient":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()

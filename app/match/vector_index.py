@@ -6,7 +6,7 @@ import numpy as np
 
 
 class VectorIndex(Protocol):
-    def add(self, id: int, vector: Sequence[float]) -> None: ...
+    def add(self, vector_id: int, vector: Sequence[float]) -> None: ...
     def search(self, query: Sequence[float], k: int) -> list[tuple[int, float]]: ...
 
 
@@ -22,9 +22,9 @@ class NumpyVectorIndex:
         self._ids: list[int] = []
         self._mat: np.ndarray | None = None
 
-    def add(self, id: int, vector: Sequence[float]) -> None:
+    def add(self, vector_id: int, vector: Sequence[float]) -> None:
         v = _unit(np.asarray(vector, dtype=np.float32))
-        self._ids.append(id)
+        self._ids.append(vector_id)
         self._mat = v[None, :] if self._mat is None else np.vstack([self._mat, v])
 
     def search(self, query: Sequence[float], k: int) -> list[tuple[int, float]]:

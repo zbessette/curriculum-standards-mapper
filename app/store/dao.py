@@ -26,6 +26,8 @@ def get_framework(conn: sqlite3.Connection, framework_id: int) -> Framework:
     row = conn.execute(
         "SELECT * FROM frameworks WHERE id = ?", (framework_id,)
     ).fetchone()
+    if row is None:
+        raise KeyError(framework_id)
     return Framework(
         id=row["id"], name=row["name"], source_url=row["source_url"],
         version=row["version"], imported_at=row["imported_at"],

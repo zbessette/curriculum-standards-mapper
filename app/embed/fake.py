@@ -8,6 +8,11 @@ class FakeEmbeddingClient:
     """Deterministic, unit-length embeddings derived from text — for tests."""
 
     def __init__(self, dim: int = 8) -> None:
+        if dim > 32:
+            raise ValueError(
+                "dim must be <= 32 (SHA-256 digest length); "
+                "larger dims would produce correlated dimensions"
+            )
         self.dim = dim
 
     def embed(self, text: str) -> list[float]:

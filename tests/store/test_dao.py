@@ -1,3 +1,5 @@
+import pytest
+
 from app.store.db import connect, init_schema
 from app.store import dao
 from app.embed.fake import FakeEmbeddingClient
@@ -17,6 +19,12 @@ def test_insert_and_get_framework(tmp_path):
     assert fw.id == fid
     assert fw.name == "MA ISSN"
     assert fw.version == "2024"
+
+
+def test_get_framework_missing_raises_keyerror(tmp_path):
+    conn = _conn(tmp_path)
+    with pytest.raises(KeyError):
+        dao.get_framework(conn, 9999)
 
 
 def test_standards_store_embedding_and_are_searchable(tmp_path):
@@ -44,3 +52,4 @@ def test_standards_store_embedding_and_are_searchable(tmp_path):
     # the store→deserialize→index→search path, not semantic quality.
     top = idx.search(emb.embed("network topology"), k=1)
     assert top[0][0] == s1
+    assert top[0][1] > 0.999   # exact-text query → near-perfect cosine after round-trip
