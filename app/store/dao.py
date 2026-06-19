@@ -18,7 +18,6 @@ def insert_framework(
         "VALUES (?, ?, ?, ?)",
         (name, source_url, version, imported_at),
     )
-    conn.commit()
     return int(cur.lastrowid)
 
 
@@ -51,7 +50,6 @@ def insert_standard(
         "VALUES (?, ?, ?, ?, ?, ?, ?)",
         (framework_id, code, text, strand, parent_id, level, blob),
     )
-    conn.commit()
     return int(cur.lastrowid)
 
 

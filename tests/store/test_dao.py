@@ -53,3 +53,16 @@ def test_standards_store_embedding_and_are_searchable(tmp_path):
     top = idx.search(emb.embed("network topology"), k=1)
     assert top[0][0] == s1
     assert top[0][1] > 0.999   # exact-text query → near-perfect cosine after round-trip
+
+
+def test_inserts_require_caller_commit(tmp_path):
+    db = tmp_path / "t.db"
+    conn = connect(db)
+    init_schema(conn)
+    dao.insert_framework(conn, name="X")
+    # Not committed yet: a separate connection must not see it.
+    other = connect(db)
+    assert other.execute("SELECT count(*) FROM frameworks").fetchone()[0] == 0
+    conn.commit()
+    after = connect(db)
+    assert after.execute("SELECT count(*) FROM frameworks").fetchone()[0] == 1
