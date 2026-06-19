@@ -77,10 +77,11 @@ def coverage_to_xlsx(conn: sqlite3.Connection, cov: Coverage) -> bytes:
                        *[cell.status for cell in row.cells]])
 
     mappings = wb.create_sheet("Mappings")
-    mappings.append(["Course", "Standard", "Text", "Evidence", "Confidence", "Rationale"])
+    mappings.append(["Course", "Standard", "Text", "Evidence location", "Evidence",
+                     "Similarity", "Confidence", "Rationale"])
     for r in _accepted_mapping_rows(conn, cov):
-        mappings.append([r["course"], r["code"], r["text"], r["evidence"],
-                         r["confidence"], r["rationale"]])
+        mappings.append([r["course"], r["code"], r["text"], r["location"], r["evidence"],
+                         r["similarity"], r["confidence"], r["rationale"]])
 
     gaps = wb.create_sheet("Gaps")
     gaps.append(["Standard", "Text", "Strand", "Status"])
