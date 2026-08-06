@@ -1,4 +1,5 @@
 from app.corpus.docx_parser import parse_docx
+from app.corpus.import_dese import DEFAULT_DOCX
 
 
 def test_only_standards_sections_are_parsed(sample_docx):
@@ -23,7 +24,7 @@ def test_captures_number_strand_objective_and_skills(sample_docx):
 
 
 def test_parses_real_dese_framework():
-    out = parse_docx("tests/fixtures/dese-issn.docx")
+    out = parse_docx(DEFAULT_DOCX)
     assert len(out) == 14   # 14 real standards (decoy sections excluded)
     strands = {s.strand for s in out}
     assert {

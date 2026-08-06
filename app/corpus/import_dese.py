@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime as _dt
 import sys
 from collections import Counter
+from pathlib import Path
 
 from app.config import get_settings
 from app.corpus.docx_parser import parse_docx
@@ -19,7 +20,8 @@ SOURCE_URL = (
     "infosupport-services-networking/"
 )
 VERSION = "Next Generation"
-DEFAULT_DOCX = "tests/fixtures/dese-issn.docx"
+# Bundled with the package so the app works from any working directory.
+DEFAULT_DOCX = str(Path(__file__).parent / "data" / "dese-issn.docx")
 
 
 def summarize(parsed: list[ParsedStandard]) -> dict:
