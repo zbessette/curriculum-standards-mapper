@@ -3,8 +3,8 @@ from __future__ import annotations
 from contextlib import contextmanager
 from pathlib import Path
 
-from fastapi import APIRouter, Request, Response
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, File, Request, Response, UploadFile
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from app.config import apply_overrides, get_settings, load_settings_file, save_settings_file
@@ -13,6 +13,8 @@ from app.corpus.import_dese import DEFAULT_DOCX, FRAMEWORK_NAME, SOURCE_URL, VER
 from app.corpus.importer import load_framework
 from app.coverage.compute import build_coverage
 from app.coverage.exports import coverage_to_csv, coverage_to_pdf, coverage_to_xlsx
+from app.ingest.service import UnsupportedUpload, save_and_ingest
+from app.match.matcher import match_course
 from app.providers import (
     embedding_signature, ensure_embedding_compatible, make_chat_client,
     make_embedding_client, record_embedding_signature,
@@ -257,4 +259,111 @@ def import_framework(request: Request):
     job_id = start_job("Framework import", work)
     return _TEMPLATES.TemplateResponse(
         request, "_job.html", {"job": get_job(job_id), "done_url": "/"}
+    )
+
+
+def _first_framework_id(conn) -> int | None:
+    row = conn.execute("SELECT id FROM frameworks ORDER BY id LIMIT 1").fetchone()
+    return row["id"] if row else None
+
+
+@router.post("/courses")
+async def create_course(request: Request):
+    form = await request.form()
+    name = (form.get("name") or "").strip()
+    if name:
+        with _db() as conn:
+            if dao.find_course_by_name(conn, name) is None:
+                with conn:
+                    dao.insert_course(conn, name=name)
+    return RedirectResponse("/", status_code=303)
+
+
+@router.get("/courses/{course_id}", response_class=HTMLResponse)
+def course_page(request: Request, course_id: int):
+    with _db() as conn:
+        course = dao.get_course(conn, course_id)
+        if course is None:
+            return HTMLResponse("Course not found", status_code=404)
+        documents = [
+            dao._row_to_document(row)
+            for row in conn.execute(
+                "SELECT * FROM documents WHERE course_id = ? ORDER BY id", (course_id,)
+            ).fetchall()
+        ]
+        chunk_counts = {d.id: dao.count_chunks(conn, d.id) for d in documents}
+        return _TEMPLATES.TemplateResponse(request, "course.html", {
+            "course": course, "documents": documents, "chunk_counts": chunk_counts,
+            "framework_id": _first_framework_id(conn),
+        })
+
+
+@router.post("/courses/{course_id}/upload", response_class=HTMLResponse)
+async def upload_documents(request: Request, course_id: int,
+                           files: list[UploadFile] = File(default=[])):
+    settings = get_settings()
+    payloads = [(f.filename or "upload", await f.read()) for f in files]
+
+    def work(progress):
+        conn = connect(settings.db_path)
+        try:
+            init_schema(conn)
+            ensure_embedding_compatible(conn, settings)
+            with conn:
+                record_embedding_signature(conn, settings)
+            done, skipped = 0, []
+            with make_embedding_client(settings) as embed_client:
+                for index, (filename, data) in enumerate(payloads, start=1):
+                    progress(f"({index}/{len(payloads)}) {filename}")
+                    try:
+                        save_and_ingest(
+                            conn, embed_client, course_id=course_id, filename=filename,
+                            data=data, uploads_dir=settings.uploads_dir,
+                            max_chars=settings.chunk_max_chars,
+                            overlap=settings.chunk_overlap,
+                        )
+                        done += 1
+                    except UnsupportedUpload as exc:
+                        skipped.append(str(exc))
+            summary = f"Ingested {done} file(s)."
+            return summary + (" Skipped: " + "; ".join(skipped) if skipped else "")
+        finally:
+            conn.close()
+
+    job_id = start_job("Upload", work)
+    return _TEMPLATES.TemplateResponse(
+        request, "_job.html",
+        {"job": get_job(job_id), "done_url": f"/courses/{course_id}"},
+    )
+
+
+@router.post("/courses/{course_id}/match", response_class=HTMLResponse)
+def run_match(request: Request, course_id: int, mode: str = "fast"):
+    settings = get_settings()
+    mode = mode if mode in ("fast", "thorough") else "fast"
+
+    def work(progress):
+        conn = connect(settings.db_path)
+        try:
+            init_schema(conn)
+            framework_id = _first_framework_id(conn)
+            if framework_id is None:
+                return "No framework imported yet."
+            progress(f"Comparing passages against the framework ({mode})…")
+            chat_client = make_chat_client(settings) if mode == "thorough" else None
+            try:
+                written = match_course(conn, course_id=course_id,
+                                       framework_id=framework_id, engine_mode=mode,
+                                       settings=settings, chat_client=chat_client)
+            finally:
+                if chat_client is not None:
+                    chat_client.close()
+            return f"Wrote {written} new suggestions."
+        finally:
+            conn.close()
+
+    job_id = start_job(f"{mode.title()} match", work)
+    return _TEMPLATES.TemplateResponse(
+        request, "_job.html",
+        {"job": get_job(job_id), "done_url": f"/courses/{course_id}"},
     )
