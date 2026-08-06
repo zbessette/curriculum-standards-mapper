@@ -12,3 +12,4 @@ class ParsedStandard:
     strand: str
     objective: str = ""
     skills: list[str] = field(default_factory=list)
+    code: str = ""
