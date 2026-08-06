@@ -7,9 +7,10 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from app.config import get_settings
+from app.config import get_settings, load_settings_file, save_settings_file
 from app.coverage.compute import build_coverage
 from app.coverage.exports import coverage_to_csv, coverage_to_pdf, coverage_to_xlsx
+from app.providers import embedding_signature, make_embedding_client
 from app.store import dao
 from app.store.db import connect, init_schema
 from app.web.review_view import build_evidence, build_review_view
@@ -127,3 +128,70 @@ def export(fmt: str, framework_id: int):
             data = coverage_to_pdf(cov)
     return Response(content=data, media_type=media_type,
                     headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+_SETTING_FIELDS = (
+    "provider", "embedding_model", "chat_model",
+    "gemini_embedding_model", "gemini_chat_model", "sim_floor", "top_k",
+)
+
+
+def _masked_key(key: str) -> str:
+    """Never render a key in full — only a recognisable tail."""
+    return f"••••{key[-4:]}" if len(key) >= 4 else ("••••" if key else "")
+
+
+def _render_settings(request: Request, *, saved: bool = False,
+                     test_result: str | None = None, test_ok: bool = False):
+    settings = get_settings()
+    if test_result and settings.gemini_api_key:
+        # belt-and-braces: an upstream error body must never echo the key
+        test_result = test_result.replace(settings.gemini_api_key, "***")
+    return _TEMPLATES.TemplateResponse(request, "settings.html", {
+        "s": settings,
+        "masked_key": _masked_key(settings.gemini_api_key),
+        "signature": embedding_signature(settings),
+        "saved": saved, "test_result": test_result, "test_ok": test_ok,
+    })
+
+
+@router.get("/settings", response_class=HTMLResponse)
+def settings_page(request: Request):
+    return _render_settings(request)
+
+
+@router.post("/settings", response_class=HTMLResponse)
+async def save_settings(request: Request):
+    form = await request.form()
+    values = load_settings_file()
+    for name in _SETTING_FIELDS:
+        raw = form.get(name)
+        if raw not in (None, ""):
+            values[name] = raw
+    api_key = form.get("gemini_api_key")
+    if api_key:                       # blank means "keep the existing key"
+        values["gemini_api_key"] = api_key
+    save_settings_file(values)
+    return _render_settings(request, saved=True)
+
+
+@router.post("/settings/test", response_class=HTMLResponse)
+def test_connection(request: Request):
+    settings = get_settings()
+    try:
+        client = make_embedding_client(settings)
+        try:
+            vector = client.embed("connection test")
+        finally:
+            client.close()
+    except Exception as exc:
+        return _render_settings(
+            request,
+            test_result=f"{settings.provider} connection failed: {type(exc).__name__}: {exc}",
+            test_ok=False,
+        )
+    return _render_settings(
+        request,
+        test_result=f"{settings.provider} OK — embedding returned {len(vector)} dimensions.",
+        test_ok=True,
+    )

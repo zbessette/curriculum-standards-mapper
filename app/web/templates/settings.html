@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block subtitle %}· Settings{% endblock %}
+{% block body %}
+<div class="main form">
+  <h2>Settings</h2>
+  {% if saved %}<div class="notice ok">Settings saved.</div>{% endif %}
+  {% if test_result %}
+    <div class="notice {{ 'ok' if test_ok else 'bad' }}">{{ test_result }}</div>
+  {% endif %}
+
+  <form method="post" action="/settings">
+    <div class="section-title">AI provider</div>
+    <div class="field">
+      <label for="provider">Provider</label>
+      <select id="provider" name="provider">
+        <option value="ollama" {% if s.provider == 'ollama' %}selected{% endif %}>Local (Ollama) — private, offline, free</option>
+        <option value="gemini" {% if s.provider == 'gemini' %}selected{% endif %}>Google Gemini API — no model downloads</option>
+      </select>
+      <div class="hint">Local keeps every document on this machine. Gemini sends curriculum
+        text to Google and needs an API key from Google AI Studio.</div>
+    </div>
+
+    <div class="section-title">Local (Ollama)</div>
+    <div class="field"><label for="embedding_model">Embedding model</label>
+      <input id="embedding_model" name="embedding_model" value="{{ s.embedding_model }}"></div>
+    <div class="field"><label for="chat_model">Chat model (Thorough mode)</label>
+      <input id="chat_model" name="chat_model" value="{{ s.chat_model }}"></div>
+
+    <div class="section-title">Google Gemini</div>
+    <div class="field"><label for="gemini_api_key">API key</label>
+      <input id="gemini_api_key" name="gemini_api_key" type="password"
+             placeholder="{{ masked_key or 'not set' }}" autocomplete="off">
+      <div class="hint">Stored locally in data/settings.json (owner-only). Leave blank to keep
+        the current key. Current: {{ masked_key or 'not set' }}</div></div>
+    <div class="field"><label for="gemini_embedding_model">Gemini embedding model</label>
+      <input id="gemini_embedding_model" name="gemini_embedding_model" value="{{ s.gemini_embedding_model }}"></div>
+    <div class="field"><label for="gemini_chat_model">Gemini chat model</label>
+      <input id="gemini_chat_model" name="gemini_chat_model" value="{{ s.gemini_chat_model }}"></div>
+
+    <div class="section-title">Matching</div>
+    <div class="field"><label for="sim_floor">Similarity floor (ignore matches below)</label>
+      <input id="sim_floor" name="sim_floor" value="{{ s.sim_floor }}"></div>
+    <div class="field"><label for="top_k">Candidates per passage</label>
+      <input id="top_k" name="top_k" value="{{ s.top_k }}"></div>
+
+    <div class="actions">
+      <button class="btn accept" type="submit">Save settings</button>
+      <button class="btn" type="submit" formaction="/settings/test" formmethod="post">Test connection</button>
+    </div>
+  </form>
+
+  <p class="hint" style="margin-top:18px">Embeddings are currently
+    <b>{{ signature }}</b>. Changing the embedding model means existing vectors can't be
+    compared — you'd need to re-import into a fresh data folder.</p>
+</div>
+{% endblock %}
