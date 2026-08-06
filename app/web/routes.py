@@ -40,30 +40,53 @@ def _db():
         conn.close()
 
 
+def _course_stats(conn) -> dict[int, dict]:
+    """Per-course counts for the course cards — one query, not N+1."""
+    rows = conn.execute(
+        "SELECT c.id AS id,"
+        " (SELECT count(*) FROM documents d WHERE d.course_id = c.id) AS documents,"
+        " (SELECT count(*) FROM suggestions s WHERE s.course_id = c.id"
+        "   AND s.status = 'pending') AS pending,"
+        " (SELECT count(*) FROM suggestions s WHERE s.course_id = c.id"
+        "   AND s.status = 'accepted') AS accepted"
+        " FROM courses c"
+    ).fetchall()
+    return {r["id"]: dict(r) for r in rows}
+
+
 @router.get("/", response_class=HTMLResponse)
 def home(request: Request):
     with _db() as conn:
         framework_id = _first_framework_id(conn)
         courses = dao.list_courses(conn)
+        stats = _course_stats(conn)
         readiness = check_readiness(conn, get_settings())
+        totals = {
+            "documents": sum(s["documents"] for s in stats.values()),
+            "pending": sum(s["pending"] for s in stats.values()),
+            "accepted": sum(s["accepted"] for s in stats.values()),
+        }
         return _TEMPLATES.TemplateResponse(request, "home.html", {
             "courses": courses, "framework_id": framework_id or 0,
-            "readiness": readiness,
+            "readiness": readiness, "stats": stats, "totals": totals,
         })
 
 
 @router.get("/review", response_class=HTMLResponse)
 def review(request: Request, course_id: int, framework_id: int,
-           standard_id: int | None = None):
+           standard_id: int | None = None, only_pending: int = 0):
     with _db() as conn:
         try:
             view = build_review_view(conn, course_id=course_id, framework_id=framework_id,
-                                     selected_standard_id=standard_id)
+                                     selected_standard_id=standard_id,
+                                     only_pending=bool(only_pending))
         except KeyError:
             return HTMLResponse("Framework not found", status_code=404)
         if view.course is None:
             return HTMLResponse("Course not found", status_code=404)
-        return _TEMPLATES.TemplateResponse(request, "review.html", {"view": view})
+        return _TEMPLATES.TemplateResponse(
+            request, "review.html", {"view": view, "only_pending": bool(only_pending)}
+        )
 
 
 @router.get("/review/standard/{standard_id}", response_class=HTMLResponse)
@@ -313,9 +336,20 @@ def course_page(request: Request, course_id: int):
             ).fetchall()
         ]
         chunk_counts = {d.id: dao.count_chunks(conn, d.id) for d in documents}
+        counts = conn.execute(
+            "SELECT"
+            " sum(status = 'pending')  AS pending,"
+            " sum(status = 'accepted') AS accepted,"
+            " sum(status = 'rejected') AS rejected"
+            " FROM suggestions WHERE course_id = ?", (course_id,)
+        ).fetchone()
         return _TEMPLATES.TemplateResponse(request, "course.html", {
             "course": course, "documents": documents, "chunk_counts": chunk_counts,
             "framework_id": _first_framework_id(conn),
+            "passages": sum(chunk_counts.values()),
+            "pending": counts["pending"] or 0,
+            "accepted": counts["accepted"] or 0,
+            "rejected": counts["rejected"] or 0,
         })
 
 

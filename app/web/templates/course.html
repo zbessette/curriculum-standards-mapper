@@ -1,43 +1,85 @@
 {% extends "base.html" %}
-{% block subtitle %}· {{ course.name }}{% endblock %}
+{% block title %}{{ course.name }} · StandardsMap{% endblock %}
+{% block subtitle %}{{ course.name }}{% endblock %}
 {% block body %}
 <div class="main">
-  <h2>{{ course.name }}</h2>
+  <a class="back" href="/">← All courses</a>
 
-  <div class="section-title">Curriculum documents</div>
-  {% if not documents %}<p class="muted">Nothing uploaded yet.</p>{% endif %}
-  <div class="doclist">
-    {% for d in documents %}
-      <div class="doc">
-        <span>{{ d.filename }}</span>
-        <span class="muted">{{ chunk_counts.get(d.id, 0) }} passages
-          {% if d.extract_quality == 'needs_ocr' %}
-            <span class="warn">· scanned PDF, no text found</span>
-          {% endif %}
-        </span>
-      </div>
-    {% endfor %}
+  <div class="page-head">
+    <div class="grow">
+      <h2>{{ course.name }}</h2>
+      <p class="sub">Upload this course's curricula, then find the standards they cover.</p>
+    </div>
+    {% if framework_id and (pending or accepted) %}
+      <a class="btn primary" href="/review?course_id={{ course.id }}&amp;framework_id={{ framework_id }}">
+        Review{% if pending %} ({{ pending }}){% endif %}</a>
+    {% endif %}
   </div>
 
-  <form hx-post="/courses/{{ course.id }}/upload" hx-target="#work" hx-swap="innerHTML"
-        hx-encoding="multipart/form-data" class="card-row" style="margin:14px 0">
-    <input type="file" name="files" multiple accept=".pdf,.docx">
-    <button class="btn accept" type="submit">Upload &amp; ingest</button>
+  <div class="stats">
+    <div class="stat"><div class="cap">Documents</div><div class="n">{{ documents|length }}</div></div>
+    <div class="stat"><div class="cap">Passages indexed</div><div class="n">{{ passages }}</div></div>
+    <div class="stat"><div class="cap">Awaiting review</div><div class="n">{{ pending }}</div></div>
+    <div class="stat"><div class="cap">Accepted</div><div class="n">{{ accepted }}</div></div>
+  </div>
+
+  <div class="section-title">Curriculum documents</div>
+  {% if not documents %}
+    <div class="empty">
+      <div class="big">Nothing uploaded yet</div>
+      Add a PDF or Word file below — a syllabus, unit plan, or lesson plan all work.
+    </div>
+  {% else %}
+    <div class="doclist">
+      {% for d in documents %}
+        <div class="doc">
+          <span>{{ d.filename }}</span>
+          <span class="muted">{{ chunk_counts.get(d.id, 0) }} passage{{ '' if chunk_counts.get(d.id) == 1 else 's' }}
+            {% if d.extract_quality == 'needs_ocr' %}
+              <span class="warn">· scanned — no text found</span>
+            {% endif %}
+          </span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <form id="uploadform" hx-post="/courses/{{ course.id }}/upload" hx-target="#work"
+        hx-swap="innerHTML" hx-encoding="multipart/form-data" style="margin:12px 0">
+    <label class="drop" id="dropzone" for="fileinput">
+      <div class="big">Drop files here, or click to choose</div>
+      <div class="small">PDF or Word (.docx) · you can select several at once</div>
+      <div class="chosen" id="chosen"></div>
+      <input type="file" id="fileinput" name="files" multiple accept=".pdf,.docx">
+    </label>
+    <div class="actions">
+      <button class="btn primary" type="submit">Upload &amp; ingest</button>
+    </div>
   </form>
 
   <div class="section-title">Find standards</div>
   {% if not framework_id %}
-    <p class="muted">Import a framework first.</p>
+    <div class="empty">Import a standards framework first — <a href="/">go to Courses</a>.</div>
+  {% elif not documents %}
+    <div class="empty">Upload a document first, then you can search it for standards.</div>
   {% else %}
-    <div class="card-row">
-      <button class="btn accept" hx-post="/courses/{{ course.id }}/match?mode=fast"
-              hx-target="#work" hx-swap="innerHTML">⚡ Fast match</button>
-      <button class="btn" hx-post="/courses/{{ course.id }}/match?mode=thorough"
-              hx-target="#work" hx-swap="innerHTML">🧠 Thorough match (AI verified)</button>
-      <a class="btn" href="/review?course_id={{ course.id }}&amp;framework_id={{ framework_id }}">Review suggestions</a>
+    <div class="card">
+      <div class="card-row">
+        <button class="btn primary" hx-post="/courses/{{ course.id }}/match?mode=fast"
+                hx-target="#work" hx-swap="innerHTML">⚡ Fast match</button>
+        <button class="btn" hx-post="/courses/{{ course.id }}/match?mode=thorough"
+                hx-target="#work" hx-swap="innerHTML">🧠 Thorough match</button>
+        {% if pending or accepted %}
+          <a class="btn" href="/review?course_id={{ course.id }}&amp;framework_id={{ framework_id }}">
+            Review suggestions</a>
+        {% endif %}
+      </div>
+      <p class="sub" style="margin-top:10px">
+        <b>Fast</b> compares meaning and takes seconds. <b>Thorough</b> also asks the AI to
+        confirm each match and explain why — slower, but fewer false matches.
+        Re-running never changes decisions you've already made.
+      </p>
     </div>
-    <p class="muted" style="font-size:12px;margin-top:6px">Fast uses embeddings only.
-      Thorough also asks the AI to confirm each match and explain why — slower.</p>
   {% endif %}
 
   <div id="work"></div>

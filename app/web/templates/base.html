@@ -2,17 +2,25 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>StandardsMap</title>
+  <title>{% block title %}StandardsMap{% endblock %}</title>
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/htmx.min.js"></script>
 </head>
 <body>
+  {% set path = request.url.path %}
   <div class="topbar">
-    <div class="logo">S</div><b>StandardsMap</b>
-    <span class="muted">{% block subtitle %}{% endblock %}</span>
-    <a class="navlink" href="/" style="margin-left:auto">Courses</a>
-    <a class="navlink" href="/settings">Settings</a>
-    <a class="navlink" href="/help">Help</a>
+    <a class="brand" href="/"><span class="logo">S</span>StandardsMap</a>
+    <span class="crumb">{% block subtitle %}{% endblock %}</span>
+    <nav class="nav">
+      <a class="navlink {% if path == '/' or path.startswith('/courses') or path.startswith('/review') %}on{% endif %}"
+         href="/">Courses</a>
+      <a class="navlink {% if path.startswith('/coverage') %}on{% endif %}"
+         href="/coverage?framework_id=1">Coverage</a>
+      <a class="navlink {% if path.startswith('/settings') %}on{% endif %}"
+         href="/settings">Settings</a>
+      <a class="navlink {% if path.startswith('/help') %}on{% endif %}"
+         href="/help">Help</a>
+    </nav>
   </div>
   {% block body %}{% endblock %}
   <script src="/static/app.js"></script>

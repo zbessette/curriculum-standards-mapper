@@ -36,6 +36,10 @@ class ReviewView:
     strands: list[tuple[str, list[StandardRow]]]
     selected: Standard | None
     evidence: list[EvidenceItem]
+    # Progress always reflects ALL standards with suggestions, even when the
+    # visible list is filtered — otherwise the progress bar would read 0%.
+    total_count: int = 0
+    decided_count: int = 0
 
 
 def _status_summary(statuses: list[str]) -> str:
@@ -64,7 +68,8 @@ def build_evidence(conn: sqlite3.Connection, *, course_id: int, standard_id: int
 
 
 def build_review_view(conn: sqlite3.Connection, *, course_id: int, framework_id: int,
-                      selected_standard_id: int | None = None) -> ReviewView:
+                      selected_standard_id: int | None = None,
+                      only_pending: bool = False) -> ReviewView:
     course = dao.get_course(conn, course_id)
     framework = dao.get_framework(conn, framework_id)
     suggestions = dao.list_suggestions_for_course(conn, course_id)
@@ -84,6 +89,18 @@ def build_review_view(conn: sqlite3.Connection, *, course_id: int, framework_id:
                           count=len(group))
         strand_map.setdefault(standard.strand or "Other", []).append(row)
 
+    # Count progress across everything before any filtering is applied.
+    all_rows = [row for rows in strand_map.values() for row in rows]
+    total_count = len(all_rows)
+    decided_count = sum(1 for row in all_rows if row.status != "pending")
+
+    if only_pending:
+        strand_map = {
+            strand: [row for row in rows if row.status == "pending"]
+            for strand, rows in strand_map.items()
+        }
+        strand_map = {s: rows for s, rows in strand_map.items() if rows}
+
     for rows in strand_map.values():
         rows.sort(key=lambda r: _code_sort_key(r.standard.code))
     strands = sorted(strand_map.items(), key=lambda kv: kv[0])
@@ -97,4 +114,5 @@ def build_review_view(conn: sqlite3.Connection, *, course_id: int, framework_id:
                                             standard_id=selected_standard_id)
 
     return ReviewView(course=course, framework=framework, strands=strands,
-                      selected=selected, evidence=evidence)
+                      selected=selected, evidence=evidence,
+                      total_count=total_count, decided_count=decided_count)

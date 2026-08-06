@@ -14,3 +14,40 @@ document.addEventListener("keydown", (e) => {
     if (next) { next.click(); e.preventDefault(); }
   }
 });
+
+// Upload drop zone: accept dragged files and show what's selected, so the user
+// gets feedback before submitting rather than staring at an unlabelled control.
+(() => {
+  const zone = document.getElementById("dropzone");
+  const input = document.getElementById("fileinput");
+  const chosen = document.getElementById("chosen");
+  if (!zone || !input || !chosen) return;
+
+  const describe = () => {
+    const files = Array.from(input.files || []);
+    if (!files.length) { chosen.textContent = ""; return; }
+    chosen.textContent = files.length === 1
+      ? files[0].name
+      : `${files.length} files selected: ` + files.map((f) => f.name).join(", ");
+  };
+
+  input.addEventListener("change", describe);
+
+  ["dragenter", "dragover"].forEach((evt) =>
+    zone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      zone.classList.add("over");
+    })
+  );
+  ["dragleave", "drop"].forEach((evt) =>
+    zone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      zone.classList.remove("over");
+    })
+  );
+  zone.addEventListener("drop", (e) => {
+    if (!e.dataTransfer || !e.dataTransfer.files.length) return;
+    input.files = e.dataTransfer.files;
+    describe();
+  });
+})();

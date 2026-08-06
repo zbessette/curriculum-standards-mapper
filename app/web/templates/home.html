@@ -1,8 +1,32 @@
 {% extends "base.html" %}
-{% block subtitle %}· Courses{% endblock %}
+{% block subtitle %}Courses{% endblock %}
 {% block body %}
 <div class="main">
-  <h2>Courses</h2>
+
+  <div class="page-head">
+    <div class="grow">
+      <h2>Your courses</h2>
+      <p class="sub">Upload a course's curricula, then let StandardsMap suggest which
+        standards it covers.</p>
+    </div>
+    {% if framework_id %}
+      <a class="btn" href="/coverage?framework_id={{ framework_id }}">View coverage</a>
+    {% endif %}
+  </div>
+
+  {# Where the user is in the overall workflow — the app is sequential, so say so. #}
+  <div class="stepper">
+    <span class="st {% if framework_id %}done{% else %}now{% endif %}">
+      <span class="num">{% if framework_id %}✓{% else %}1{% endif %}</span><b>Import framework</b></span>
+    <span class="st {% if courses %}done{% elif framework_id %}now{% endif %}">
+      <span class="num">{% if courses %}✓{% else %}2{% endif %}</span><b>Add a course</b></span>
+    <span class="st {% if totals.documents %}done{% elif courses %}now{% endif %}">
+      <span class="num">{% if totals.documents %}✓{% else %}3{% endif %}</span><b>Upload curricula</b></span>
+    <span class="st {% if totals.pending or totals.accepted %}done{% elif totals.documents %}now{% endif %}">
+      <span class="num">{% if totals.pending or totals.accepted %}✓{% else %}4{% endif %}</span><b>Find standards</b></span>
+    <span class="st {% if totals.accepted %}done{% elif totals.pending %}now{% endif %}">
+      <span class="num">{% if totals.accepted %}✓{% else %}5{% endif %}</span><b>Review</b></span>
+  </div>
 
   {% if readiness and readiness.problems and not readiness.provider_ok %}
     <div class="setup">
@@ -14,31 +38,57 @@
   {% endif %}
 
   {% if not framework_id %}
-    <div class="job">
-      <div class="lbl">No standards framework loaded yet</div>
-      <div class="msg">Import the MA Information Support Services &amp; Networking
-        framework to get started. This embeds ~339 skills and takes a minute.</div>
-      <div class="actions" style="margin-top:10px">
-        <button class="btn accept" hx-post="/framework/import"
+    <div class="card">
+      <h3>Start by importing a standards framework</h3>
+      <p class="sub">This loads the MA Information Support Services &amp; Networking
+        framework — 14 standards containing 339 skills — and prepares each one for
+        searching. It takes about a minute and you only do it once.</p>
+      <div class="actions">
+        <button class="btn primary" hx-post="/framework/import"
                 hx-target="this" hx-swap="outerHTML">Import framework</button>
+        <a class="btn" href="/help">How does this work?</a>
       </div>
     </div>
-  {% else %}
-    <p><a class="btn export" style="display:inline-block"
-          href="/coverage?framework_id={{ framework_id }}">Coverage dashboard</a></p>
   {% endif %}
 
-  <form method="post" action="/courses" class="card-row" style="margin:16px 0">
-    <input name="name" placeholder="New course name"
-           style="flex:1;padding:8px 10px;border:1px solid var(--line);border-radius:9px">
-    <button class="btn accept" type="submit">Add course</button>
+  <div class="section-title">Courses</div>
+
+  <form method="post" action="/courses" class="card-row" style="margin:0 0 14px">
+    <input class="inp" name="name" placeholder="New course name — e.g. Networking I"
+           style="flex:1;min-width:220px" aria-label="New course name">
+    <button class="btn primary" type="submit">Add course</button>
   </form>
 
-  {% if not courses %}<p class="muted">No courses yet — add one above, then upload its curricula.</p>{% endif %}
-  <div class="courselist">
-    {% for c in courses %}
-      <a href="/courses/{{ c.id }}">{{ c.name }}</a>
-    {% endfor %}
-  </div>
+  {% if not courses %}
+    <div class="empty">
+      <div class="big">No courses yet</div>
+      Add one above, then upload its lesson plans or syllabus.
+    </div>
+  {% else %}
+    <div class="grid">
+      {% for c in courses %}
+        {% set s = stats.get(c.id, {}) %}
+        <a class="tile" href="/courses/{{ c.id }}">
+          <div class="spread">
+            <span class="name">{{ c.name }}</span>
+            {% if s.get('pending') %}
+              <span class="pill pending">{{ s.pending }} to review</span>
+            {% elif s.get('accepted') %}
+              <span class="pill accepted">{{ s.accepted }} mapped</span>
+            {% endif %}
+          </div>
+          <div class="facts">
+            <span><b>{{ s.get('documents', 0) }}</b> document{{ '' if s.get('documents') == 1 else 's' }}</span>
+            <span><b>{{ s.get('accepted', 0) }}</b> accepted</span>
+            {% if not s.get('documents') %}
+              <span class="muted">— upload to get started</span>
+            {% elif not s.get('pending') and not s.get('accepted') %}
+              <span class="muted">— run a match</span>
+            {% endif %}
+          </div>
+        </a>
+      {% endfor %}
+    </div>
+  {% endif %}
 </div>
 {% endblock %}

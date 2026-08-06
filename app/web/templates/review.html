@@ -1,23 +1,54 @@
 {% extends "base.html" %}
-{% block subtitle %}· {{ view.course.name }} → {{ view.framework.name }}{% endblock %}
+{% block title %}Review · {{ view.course.name }}{% endblock %}
+{% block subtitle %}{{ view.course.name }} · Review{% endblock %}
 {% block body %}
+{% set total = view.total_count %}
+{% set decided = view.decided_count %}
+
 <div class="layout">
   <aside class="sidebar">
+    <div class="progress">
+      <div class="lbl">
+        <span><b>{{ decided }}</b> of {{ total }} reviewed</span>
+        <span>{{ ((decided / total * 100) | round | int) if total else 0 }}%</span>
+      </div>
+      <div class="track">
+        <div class="fill" style="width:{{ (decided / total * 100) if total else 0 }}%"></div>
+      </div>
+    </div>
+
+    <div class="filters">
+      <a href="?course_id={{ view.course.id }}&amp;framework_id={{ view.framework.id }}"
+         class="{% if not only_pending %}on{% endif %}">All ({{ total }})</a>
+      <a href="?course_id={{ view.course.id }}&amp;framework_id={{ view.framework.id }}&amp;only_pending=1"
+         class="{% if only_pending %}on{% endif %}">To review ({{ total - decided }})</a>
+    </div>
+
+    {% if not view.strands %}
+      <div class="empty" style="padding:18px">
+        {% if only_pending %}Nothing left to review — nice work.
+        {% else %}No suggestions yet. Run a match on the
+          <a href="/courses/{{ view.course.id }}">course page</a>.{% endif %}
+      </div>
+    {% endif %}
+
     {% for strand, rows in view.strands %}
       <div class="strand">{{ strand }}</div>
       {% for row in rows %}
         <div class="srow {% if view.selected and row.standard.id == view.selected.id %}active{% endif %}"
+             role="button" tabindex="0"
              hx-get="/review/standard/{{ row.standard.id }}?course_id={{ view.course.id }}"
              hx-target="#evidence" hx-swap="innerHTML"
              onclick="document.querySelectorAll('.srow').forEach(e=>e.classList.remove('active'));this.classList.add('active')">
           <div><div class="code">{{ row.standard.code }}</div>
-               <div class="ttl">{{ row.standard.text|truncate(40) }}</div></div>
+               <div class="ttl">{{ row.standard.text|truncate(42) }}</div></div>
           <span class="pill {{ row.status }}">{{ row.status }}</span>
         </div>
       {% endfor %}
     {% endfor %}
   </aside>
-  <section class="main" id="evidence">
+
+  <section class="workpane" id="evidence">
     {% include "_evidence.html" %}
   </section>
 </div>

@@ -1,61 +1,93 @@
 {% extends "base.html" %}
-{% block subtitle %}· Coverage — {{ cov.framework.name }}{% endblock %}
+{% block title %}Coverage · StandardsMap{% endblock %}
+{% block subtitle %}Coverage{% endblock %}
 {% block body %}
 <div class="main">
-  <div style="display:flex;align-items:center;gap:12px">
-    <h2 style="margin:0">Coverage</h2>
+  <div class="page-head">
+    <div class="grow">
+      <h2>Coverage</h2>
+      <p class="sub">{{ cov.framework.name }} — counting only the suggestions you've
+        accepted.</p>
+    </div>
     <div class="exports">
-      <a class="btn export" href="/export/pdf?framework_id={{ cov.framework.id }}">PDF</a>
-      <a class="btn export" href="/export/xlsx?framework_id={{ cov.framework.id }}">Excel</a>
-      <a class="btn export" href="/export/csv?framework_id={{ cov.framework.id }}">CSV</a>
+      <a class="btn sm" href="/export/pdf?framework_id={{ cov.framework.id }}">PDF</a>
+      <a class="btn sm" href="/export/xlsx?framework_id={{ cov.framework.id }}">Excel</a>
+      <a class="btn sm" href="/export/csv?framework_id={{ cov.framework.id }}">CSV</a>
     </div>
   </div>
 
   <div class="stats">
-    <div class="stat"><div class="muted">Overall coverage</div><div class="n">{{ cov.overall_pct }}%</div></div>
-    <div class="stat"><div class="muted">Standards covered</div><div class="n">{{ cov.covered_leaves }} <span class="muted" style="font-size:14px">/ {{ cov.total_leaves }}</span></div></div>
-    <div class="stat gap"><div class="muted">Gaps (uncovered)</div><div class="n">{{ cov.gap_count }}</div></div>
-    <div class="stat"><div class="muted">Courses</div><div class="n">{{ cov.courses|length }}</div></div>
+    <div class="stat"><div class="cap">Overall coverage</div><div class="n">{{ cov.overall_pct }}%</div></div>
+    <div class="stat"><div class="cap">Standards covered</div>
+      <div class="n">{{ cov.covered_leaves }} <span class="muted" style="font-size:15px">/ {{ cov.total_leaves }}</span></div></div>
+    <div class="stat gap"><div class="cap">Gaps</div><div class="n">{{ cov.gap_count }}</div></div>
+    <div class="stat"><div class="cap">Courses</div><div class="n">{{ cov.courses|length }}</div></div>
   </div>
 
+  <div class="section-title">Coverage by strand</div>
   <div class="bars">
     {% for s in cov.strands %}
-      <div class="bar"><div class="lbl"><span class="muted">{{ s.strand }}</span><b>{{ s.pct }}%</b></div>
+      <div class="bar"><div class="lbl"><span class="muted">{{ s.strand }}</span>
+        <b>{{ s.pct }}% <span class="muted">({{ s.covered }}/{{ s.total }})</span></b></div>
         <div class="track"><div class="fill" style="width:{{ s.pct }}%"></div></div></div>
     {% endfor %}
   </div>
 
   <div class="tabs">
-    <div class="tab active" data-pane="matrix">Coverage matrix</div>
-    <div class="tab" data-pane="gaps">Gaps ({{ cov.gap_count }})</div>
-    <div class="tab" data-pane="bycourse">By course</div>
+    <div class="tab active" data-pane="matrix" role="button" tabindex="0">Coverage matrix</div>
+    <div class="tab" data-pane="gaps" role="button" tabindex="0">Gaps ({{ cov.gap_count }})</div>
+    <div class="tab" data-pane="bycourse" role="button" tabindex="0">By course</div>
   </div>
 
   <div class="tabpane active" id="pane-matrix">
-    <table class="matrix">
-      <thead><tr><th>Standard</th>{% for c in cov.courses %}<th>{{ c.name }}</th>{% endfor %}</tr></thead>
-      <tbody>
-        {% for row in cov.matrix %}
-          <tr><td><b>{{ row.standard.code }}</b> <span class="muted">{{ row.standard.text|truncate(40) }}</span></td>
-            {% for cell in row.cells %}<td class="cell"><span class="dot {{ cell.status }}" title="{{ cell.status }}">{{ '●' if cell.status != 'none' else '—' }}</span></td>{% endfor %}
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    <p class="muted" style="font-size:12px;margin-top:8px">green = covered, amber = suggested (pending), dash = none</p>
+    <div class="tablewrap">
+      <table class="matrix">
+        <thead><tr><th>Standard</th>
+          {% for c in cov.courses %}<th>{{ c.name }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for row in cov.matrix %}
+            <tr><td><b>{{ row.standard.code }}</b>
+                <span class="muted">{{ row.standard.text|truncate(44) }}</span></td>
+              {% for cell in row.cells %}
+                <td class="cell"><span class="dot {{ cell.status }}" title="{{ cell.status }}"
+                  >{{ '●' if cell.status != 'none' else '–' }}</span></td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="legend">
+      <span><span class="dot covered">●</span> covered</span>
+      <span><span class="dot suggested">●</span> suggested — awaiting your review</span>
+      <span><span class="dot none">–</span> nothing found</span>
+    </div>
   </div>
 
   <div class="tabpane" id="pane-gaps">
-    {% if not cov.gaps %}<p class="muted">No gaps - every standard is covered.</p>{% endif %}
-    {% for g in cov.gaps %}
-      <div class="gaprow"><span><b>{{ g.standard.code }}</b> {{ g.standard.text|truncate(60) }} <span class="muted">· {{ g.strand }}</span></span>
-        <span class="muted" style="font-size:12px">{{ 'pending - review' if g.has_pending else 'no evidence' }}</span></div>
-    {% endfor %}
+    {% if not cov.gaps %}
+      <div class="empty"><div class="big">No gaps</div>Every standard is covered by at
+        least one course.</div>
+    {% else %}
+      <p class="sub">Standards no course covers yet. These are your to-do list.</p>
+      <div class="doclist">
+        {% for g in cov.gaps %}
+          <div class="gaprow">
+            <span><b>{{ g.standard.code }}</b> {{ g.standard.text|truncate(70) }}
+              <span class="muted">· {{ g.strand }}</span></span>
+            <span class="{{ 'warn' if g.has_pending else 'muted' }}" style="font-size:12px;white-space:nowrap">
+              {{ 'suggested — review it' if g.has_pending else 'no evidence' }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
   </div>
 
   <div class="tabpane" id="pane-bycourse">
     {% for cc in cov.course_coverage %}
-      <div class="bar" style="margin:10px 0"><div class="lbl"><span><b>{{ cc.course.name }}</b></span><b>{{ cc.pct }}% ({{ cc.covered }}/{{ cc.total }})</b></div>
+      <div class="bar" style="margin:12px 0">
+        <div class="lbl"><span><b>{{ cc.course.name }}</b></span>
+          <b>{{ cc.pct }}% <span class="muted">({{ cc.covered }}/{{ cc.total }})</span></b></div>
         <div class="track"><div class="fill" style="width:{{ cc.pct }}%"></div></div></div>
     {% endfor %}
   </div>
