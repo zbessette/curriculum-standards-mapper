@@ -1,80 +1,150 @@
 # StandardsMap
 
-Map curricula and lesson plans to state education standards — with AI suggesting the
-matches and you approving them. Runs entirely on your own machine.
+Map curricula and lesson plans to state education standards. AI finds the likely
+matches and shows you the evidence; **you approve every one**. Runs on your own
+computer — your documents don't go anywhere unless you choose a cloud provider.
 
-Built for the Massachusetts *Information Support Services & Networking* CVTE framework,
-and designed so other frameworks can be added.
+Built for the Massachusetts *Information Support Services & Networking* CVTE
+framework, and designed so other frameworks can be added.
 
-## What it does
+---
 
-1. **Imports a standards framework** (14 standards / 339 skills, embedded for search).
-2. **Ingests your curricula** — PDF and Word, including tables.
-3. **Suggests mappings** with a confidence level and the exact passage as evidence:
-   - ⚡ **Fast** — embeddings only.
-   - 🧠 **Thorough** — an AI also confirms each match and writes a one-line reason.
-4. **You review** — accept or reject, standard by standard.
-5. **Shows coverage** — a standards × courses matrix, a gap list, and per-course
-   coverage, exportable to **PDF, Excel, or CSV**.
+## Install it (about 5 minutes)
 
-## Quick start
+**1. Get the app.** Open Terminal and paste this:
 
 ```bash
-./setup     # once — installs dependencies and helps you pick an AI provider
-./run       # starts the app and opens http://localhost:8000
+git clone https://github.com/zbessette/curriculum-standards-mapper.git && cd curriculum-standards-mapper && ./setup
 ```
 
-Then, in the browser: **Import framework** → **Add course** → **Upload & ingest** →
-**Fast match** → **Review suggestions** → **Coverage dashboard**.
+`./setup` checks what you're missing and tells you exactly what to install. It never
+installs anything behind your back.
+
+**2. Start it.**
+
+```bash
+./run
+```
+
+Your browser opens at <http://localhost:8000>. Leave the Terminal window open while
+you use the app; press **Ctrl-C** there to stop it.
+
+That's it. Everything else happens in the browser.
+
+<details>
+<summary><b>What you need installed first</b> (setup will tell you if something's missing)</summary>
+
+| | Why | How |
+|---|---|---|
+| **git** | to download and update the app | macOS: run `git --version`, and accept the prompt to install developer tools |
+| **uv** | runs the Python side | `brew install uv` — or setup prints the alternative |
+| **An AI provider** | to read your documents | either **Ollama** (free, private, local — [ollama.com](https://ollama.com/download)) *or* a **Google Gemini API key** (no download) |
+
+If you'd rather not install Ollama, choose option **[2] Gemini** during setup and paste
+an API key into Settings later. Nothing else to install.
+</details>
+
+---
+
+## Using it
+
+Once it's running, the home page walks you through five steps in order:
+
+1. **Import framework** — loads the standards (14 standards / 339 skills). Takes about a
+   minute, once ever.
+2. **Add course** — e.g. "Networking I".
+3. **Upload & ingest** — drag in PDFs or Word files: a syllabus, unit plan, or lesson plans.
+4. **Find standards** — **⚡ Fast** (seconds) or **🧠 Thorough** (slower; the AI confirms
+   each match and explains why).
+5. **Review** — accept or reject each suggestion. Keyboard: <kbd>A</kbd> accept,
+   <kbd>R</kbd> reject, <kbd>J</kbd>/<kbd>K</kbd> to move.
+
+Then open **Coverage** for the standards × courses matrix, the list of gaps, and
+per-course coverage — exportable to **PDF, Excel, or CSV**.
+
+There's a **Help** page inside the app explaining all of this in detail.
+
+**Want something to test with?** `examples/intro-to-python-curriculum.pdf` is a realistic
+3-page course outline included in the repo — upload it and run a match to see how it works.
+
+---
+
+## Keeping it up to date
+
+In the app: **Settings → Software updates → Check for updates → Update now.** It
+downloads the new version, updates dependencies, and restarts itself.
+
+Or from Terminal:
+
+```bash
+./update
+```
+
+Updating never touches your data, and it refuses to run if you've made local edits to
+the code, so nothing of yours gets overwritten.
+
+---
 
 ## Choosing an AI provider
 
 | | Local (Ollama) | Google Gemini |
 |---|---|---|
-| Privacy | Nothing leaves your machine | Curriculum text is sent to Google |
-| Cost | Free | Free tier, then paid |
-| Setup | Install Ollama + ~700MB model | Paste an API key |
-| Works offline | Yes | No |
+| Your documents | never leave your computer | sent to Google |
+| Cost | free | free tier, then paid |
+| Setup | install Ollama + ~700 MB model | paste an API key |
+| Works offline | yes | no |
+| Speed on an older laptop | slower | fast |
 
-**Default is local.** To use Gemini, get a key at
-<https://aistudio.google.com/apikey> and paste it on the **Settings** page.
+**Local is the default.** To switch, get a key at
+<https://aistudio.google.com/apikey> and paste it into **Settings**.
 
-> Note: "Gemini for Education" in Google Workspace is the *assistant* inside Docs and
-> Gmail — it is not an API. You need a Gemini **Developer API** key, which is a separate
-> product and may need approval from your district.
+> **"But we already have Gemini at school."** The Gemini inside Google Workspace — the
+> assistant in Docs, Gmail and Classroom — is built for people, not for other software to
+> call. To use Gemini here you need a **Gemini Developer API key** from Google AI Studio.
+> That's a separate product and your district may need to approve it.
 
-Switching providers changes how text is turned into vectors, so previously imported
-data can't be reused — the app will tell you if you need to start a fresh data folder.
+Pick your provider **before importing**, because the two describe text differently and
+their results can't be mixed. The app will warn you rather than give wrong answers.
 
-## Where your data lives
+---
 
-Everything is in `data/` next to the app:
+## Your data
 
-- `data/standards.db` — the database (standards, curricula, suggestions)
+Everything lives in a `data` folder next to the app:
+
+- `data/standards.db` — standards, your documents, and every suggestion and decision
 - `data/uploads/` — copies of the files you uploaded
-- `data/settings.json` — your settings, including the API key (owner-readable only)
+- `data/settings.json` — your settings, including the API key if you set one
+  (readable only by your user account)
 
-To back up, copy that folder. To start over, delete it. It is never committed to git.
+Back up by copying that folder. Start over by deleting it. It's never uploaded to
+GitHub.
+
+---
 
 ## Troubleshooting
 
-- **"Ollama isn't running"** — run `ollama serve`, or switch to Gemini in Settings.
-- **"The embedding model isn't installed"** — run `ollama pull mxbai-embed-large`.
-- **A scanned PDF shows 0 passages** — it has no text layer. This app doesn't OCR yet;
-  run it through an OCR tool first.
-- **Matching finds nothing** — lower the similarity floor on the Settings page.
+| Problem | Fix |
+|---|---|
+| Yellow "Setup needed" banner | It names what's missing. Usually: start Ollama, download a model, or add an API key. |
+| An uploaded PDF shows 0 passages | It's a scan — a picture of text. This app can't read those yet; OCR it first or upload the Word original. |
+| Matching finds very little | Lower the **similarity floor** in Settings. |
+| 🧠 Thorough fails but ⚡ Fast works | Thorough needs a chat model too: `ollama pull qwen2.5:7b`, or point Settings at a model you already have. |
+| `./run` says uv isn't installed | Run `./setup` first. |
 
-## Advanced
+---
 
-The command line still works if you prefer scripting:
+## For developers
 
 ```bash
-uv run python -m app.corpus.import_dese
-uv run python -m app.ingest.ingest_cli "Course name" file.pdf
-uv run python -m app.match.match_cli "Course name" 1 --mode fast
+uv run pytest                                             # 193 tests
+uv run python -m app.corpus.import_dese                   # CLI equivalents
+uv run python -m app.ingest.ingest_cli "Course" file.pdf
+uv run python -m app.match.match_cli "Course" 1 --mode fast
 ```
 
-Settings can also come from environment variables (`SMT_PROVIDER`, `SMT_TOP_K`,
+Settings also come from environment variables (`SMT_PROVIDER`, `SMT_TOP_K`,
 `SMT_SIM_FLOOR`, `SMT_DATA_DIR`, …), which override `data/settings.json`.
 
-Run the tests with `uv run pytest`.
+No web fonts, no CDN, no build step — the interface is plain HTML, CSS and HTMX, so it
+works offline. Design notes and the full implementation plans are in `docs/`.
