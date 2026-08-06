@@ -239,3 +239,37 @@ def set_meta(conn: sqlite3.Connection, key: str, value: str) -> None:
         "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         (key, value),
     )
+
+
+def find_framework_by_name(conn: sqlite3.Connection, name: str) -> Framework | None:
+    row = conn.execute("SELECT * FROM frameworks WHERE name = ?", (name,)).fetchone()
+    return Framework(
+        id=row["id"], name=row["name"], source_url=row["source_url"],
+        version=row["version"], imported_at=row["imported_at"],
+    ) if row else None
+
+
+def update_framework_version(conn: sqlite3.Connection, framework_id: int,
+                             version: str | None, imported_at: str | None) -> None:
+    conn.execute(
+        "UPDATE frameworks SET version = ?, imported_at = ? WHERE id = ?",
+        (version, imported_at, framework_id),
+    )
+
+
+def update_standard_text(conn: sqlite3.Connection, standard_id: int, text: str,
+                         embedding: list[float] | None) -> None:
+    blob = serialize_vector(embedding) if embedding is not None else None
+    conn.execute("UPDATE standards SET text = ?, embedding = ? WHERE id = ?",
+                 (text, blob, standard_id))
+
+
+def standard_is_referenced(conn: sqlite3.Connection, standard_id: int) -> bool:
+    row = conn.execute(
+        "SELECT EXISTS(SELECT 1 FROM suggestions WHERE standard_id = ?)", (standard_id,)
+    ).fetchone()
+    return bool(row[0])
+
+
+def delete_standard(conn: sqlite3.Connection, standard_id: int) -> None:
+    conn.execute("DELETE FROM standards WHERE id = ?", (standard_id,))
