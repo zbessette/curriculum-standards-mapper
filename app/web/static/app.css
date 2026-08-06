@@ -98,3 +98,25 @@ table.matrix td.cell { text-align:center; }
 .setup .lbl { font-weight:700; margin-bottom:6px; }
 .setup ul { margin:6px 0 0 18px; padding:0; font-size:13px; color:#78350f; }
 .setup li { margin:3px 0; }
+.help { max-width:780px; }
+.help h3 { margin:26px 0 6px; font-size:16px; }
+.help p, .help li { font-size:14px; line-height:1.65; }
+.help ol.steps { counter-reset:step; list-style:none; padding:0; margin:10px 0 4px; }
+.help ol.steps > li { position:relative; padding:11px 0 11px 40px;
+  border-bottom:1px solid var(--line); }
+.help ol.steps > li:last-child { border-bottom:none; }
+.help ol.steps > li:before { counter-increment:step; content:counter(step);
+  position:absolute; left:0; top:11px; width:25px; height:25px; border-radius:50%;
+  background:var(--brand); color:#fff; font-weight:700; font-size:12px;
+  display:grid; place-items:center; }
+.help table { border-collapse:collapse; width:100%; font-size:13px; margin:10px 0; }
+.help th, .help td { border:1px solid var(--line); padding:7px 9px; text-align:left;
+  vertical-align:top; }
+.help th { background:var(--bg); font-weight:600; }
+.help .note { border-left:3px solid var(--med); background:var(--med-bg);
+  padding:10px 12px; border-radius:0 8px 8px 0; margin:12px 0; font-size:13px; }
+.help .now { font-weight:600; color:var(--brand); }
+.help .toc { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 6px; }
+.help .toc a { font-size:12px; padding:5px 10px; border:1px solid var(--line);
+  border-radius:999px; background:var(--panel); color:var(--muted); }
+.help .toc a:hover { border-color:var(--brand); color:var(--brand); }

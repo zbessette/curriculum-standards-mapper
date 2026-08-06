@@ -179,6 +179,14 @@ def _settings_from_form(form) -> "object":
     return apply_overrides(get_settings(), values)
 
 
+@router.get("/help", response_class=HTMLResponse)
+def help_page(request: Request):
+    """Explains what the app does and how to use it. No database access needed."""
+    return _TEMPLATES.TemplateResponse(
+        request, "help.html", {"settings": get_settings()}
+    )
+
+
 @router.get("/settings", response_class=HTMLResponse)
 def settings_page(request: Request):
     return _render_settings(request)

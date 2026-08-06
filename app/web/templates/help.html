@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block subtitle %}· Help{% endblock %}
+{% block body %}
+<div class="main help">
+  <h2>How StandardsMap works</h2>
+  <p>StandardsMap reads your curriculum documents, finds the state standards each part
+     appears to cover, and shows you the evidence so you can approve or reject each
+     match. It does the searching; you make every decision.</p>
+  <p>Everything runs on this computer. Your documents are never uploaded anywhere
+     unless you explicitly switch the AI provider to Google Gemini.</p>
+
+  <div class="toc">
+    <a href="#workflow">The workflow</a>
+    <a href="#suggestions">Reading a suggestion</a>
+    <a href="#reviewing">Reviewing</a>
+    <a href="#coverage">Coverage &amp; exports</a>
+    <a href="#ai">The AI provider</a>
+    <a href="#data">Your data</a>
+    <a href="#trouble">Troubleshooting</a>
+  </div>
+
+  <h3 id="workflow">The workflow</h3>
+  <ol class="steps">
+    <li><b>Import a standards framework.</b> On the
+      <a href="/">Courses</a> page, click <b>Import framework</b>. This loads the
+      Massachusetts Information Support Services &amp; Networking framework — 14
+      standards containing 339 individual skills — and prepares each skill for
+      searching. It takes about a minute and you only do it once.</li>
+    <li><b>Add a course.</b> Type a name (for example “Networking I”) and click
+      <b>Add course</b>. A course is just a container for the curriculum documents
+      that belong together.</li>
+    <li><b>Upload its curricula.</b> On the course page choose one or more
+      <b>PDF</b> or <b>Word</b> files and click <b>Upload &amp; ingest</b>. Each
+      document is split into passages, and each passage is indexed so it can be
+      compared against the standards. Uploading the same file twice is safe — it
+      won’t be duplicated.</li>
+    <li><b>Find standards.</b> Click <b>⚡ Fast match</b> or
+      <b>🧠 Thorough match</b>. This compares every passage against every skill and
+      writes suggestions for you to review. Nothing is decided yet.</li>
+    <li><b>Review and approve.</b> Click <b>Review suggestions</b>, work down the
+      list, and accept or reject each one. Only what you accept counts as covered.</li>
+  </ol>
+  <p>Then open the <b>Coverage dashboard</b> to see what your courses cover — and,
+     more usefully, what they don’t.</p>
+
+  <h3 id="suggestions">Reading a suggestion</h3>
+  <p>Every suggestion is a link between one <i>skill</i> from the framework and one
+     <i>passage</i> from your curriculum. Each one shows you:</p>
+  <table>
+    <tr><th>Confidence</th>
+        <td><b>HIGH / MED / LOW</b> — how strong the match looks. Treat it as a
+            sorting aid, not a verdict.</td></tr>
+    <tr><th>Source</th>
+        <td>Where the passage came from, such as <code>p.1</code> or a heading, so you
+            can find it in the original document.</td></tr>
+    <tr><th>The passage</th>
+        <td>The actual curriculum text that triggered the match — the evidence.</td></tr>
+    <tr><th>💡 Reason</th>
+        <td>In Thorough mode only: one sentence explaining why the AI thinks this
+            passage does or doesn’t address the standard.</td></tr>
+  </table>
+
+  <p><b>The two matching modes:</b></p>
+  <table>
+    <tr><th></th><th>⚡ Fast</th><th>🧠 Thorough</th></tr>
+    <tr><th>How it works</th>
+        <td>Compares meaning mathematically.</td>
+        <td>Same, then asks the AI to confirm each candidate.</td></tr>
+    <tr><th>Speed</th><td>Seconds.</td><td>Minutes — it reads every candidate.</td></tr>
+    <tr><th>Result</th>
+        <td>More suggestions, more noise.</td>
+        <td>Fewer, better suggestions, each with a written reason. Matches the AI
+            judges unrelated are dropped before you ever see them.</td></tr>
+  </table>
+  <p>Start with Fast to see the shape of things. Use Thorough when you want the list
+     cleaned up and explained.</p>
+
+  <h3 id="reviewing">Reviewing</h3>
+  <p>The review screen lists every standard that has suggestions, grouped by strand,
+     with a status beside each one:</p>
+  <ul>
+    <li><b>pending</b> — waiting for your decision</li>
+    <li><b>accepted</b> — you confirmed this course covers it</li>
+    <li><b>rejected</b> — you decided it doesn’t</li>
+  </ul>
+  <p>Keyboard shortcuts: <span class="kbd"><b>A</b></span> accept ·
+     <span class="kbd"><b>R</b></span> reject ·
+     <span class="kbd"><b>J</b></span>/<span class="kbd"><b>K</b></span> move between
+     standards.</p>
+  <div class="note"><b>Your decisions are safe.</b> You can re-run matching any time —
+    on new uploads, or after changing settings — and anything you have already
+    accepted or rejected is left untouched. Only pending suggestions are refreshed.</div>
+
+  <h3 id="coverage">Coverage &amp; exports</h3>
+  <p>The <b>Coverage dashboard</b> counts only what you have <i>accepted</i>. It has
+     three views:</p>
+  <ul>
+    <li><b>Coverage matrix</b> — standards down the side, courses across the top.
+      A green dot means a course covers that standard; amber means there are
+      suggestions still awaiting review; a dash means nothing.</li>
+    <li><b>Gaps</b> — the standards no course covers yet. This is usually the most
+      valuable screen. It distinguishes “no evidence found anywhere” from
+      “there are suggestions pending your review”.</li>
+    <li><b>By course</b> — how much of the framework each individual course covers.</li>
+  </ul>
+  <p>Export any of it with the <b>PDF</b>, <b>Excel</b>, or <b>CSV</b> buttons. PDF is
+     a readable summary for sharing; Excel contains separate sheets for the summary,
+     matrix, accepted mappings and gaps; CSV is the accepted mappings with their
+     evidence.</p>
+
+  <h3 id="ai">The AI provider</h3>
+  <p>You are currently using
+     <span class="now">{{ "Local models (Ollama)" if settings.provider == "ollama"
+       else "the Google Gemini API" }}</span>. You can change this on the
+     <a href="/settings">Settings</a> page.</p>
+  <table>
+    <tr><th></th><th>Local (Ollama)</th><th>Google Gemini</th></tr>
+    <tr><th>Your documents</th><td>Never leave this computer.</td>
+        <td>Curriculum text is sent to Google.</td></tr>
+    <tr><th>Cost</th><td>Free.</td><td>Free tier, then paid.</td></tr>
+    <tr><th>Setup</th><td>Install Ollama and download a model (~700MB).</td>
+        <td>Paste an API key. No downloads.</td></tr>
+    <tr><th>Works offline</th><td>Yes.</td><td>No.</td></tr>
+  </table>
+  <div class="note"><b>About “Gemini for Education”.</b> The Gemini built into Google
+    Workspace — the assistant in Docs, Gmail and Classroom — is a product for people,
+    not an interface an app can use. To use Gemini here you need a
+    <b>Gemini Developer API key</b> from Google AI Studio, which is a separate product
+    and may need approval from your district.</div>
+  <div class="note"><b>Choose before you import.</b> The two providers describe text in
+    incompatible ways, so work indexed with one can’t be compared against the other.
+    If you switch after importing, StandardsMap will tell you rather than give you
+    wrong results — but you’ll need to start with a fresh data folder.</div>
+
+  <h3 id="data">Your data</h3>
+  <p>Everything lives in a single <code>data</code> folder beside the app:</p>
+  <ul>
+    <li><code>data/standards.db</code> — standards, your documents, and every
+      suggestion and decision</li>
+    <li><code>data/uploads/</code> — copies of the files you uploaded</li>
+    <li><code>data/settings.json</code> — your settings, including the API key if you
+      set one (readable only by your user account)</li>
+  </ul>
+  <p>To back everything up, copy that folder. To start completely over, delete it.</p>
+
+  <h3 id="trouble">Troubleshooting</h3>
+  <table>
+    <tr><th>A yellow “Setup needed” banner appears</th>
+        <td>It names exactly what’s missing and how to fix it — usually starting
+            Ollama, downloading a model, or adding an API key.</td></tr>
+    <tr><th>An uploaded PDF shows 0 passages</th>
+        <td>It’s almost certainly a scan — a picture of text with no text layer.
+            StandardsMap can’t read those yet. Run it through an OCR tool first, or
+            upload the Word original.</td></tr>
+    <tr><th>Matching finds very little</th>
+        <td>Lower the <b>similarity floor</b> on the Settings page — the default is
+            deliberately cautious.</td></tr>
+    <tr><th>Thorough match fails but Fast works</th>
+        <td>Thorough needs a chat model as well. With Ollama, run
+            <code>ollama pull qwen2.5:7b</code>.</td></tr>
+    <tr><th>Everything looks empty</th>
+        <td>Check you’ve imported a framework and uploaded at least one document —
+            the <a href="/">Courses</a> page will tell you.</td></tr>
+  </table>
+</div>
+{% endblock %}
