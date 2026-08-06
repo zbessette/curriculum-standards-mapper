@@ -80,5 +80,10 @@
     </div>
     <p class="hint">Test connection checks whatever is selected above, even before saving.</p>
   </form>
+
+  <div class="section-title">Software updates</div>
+  <div class="card" id="updatebox">
+    {% with status = update_status %}{% include "_update.html" %}{% endwith %}
+  </div>
 </div>
 {% endblock %}

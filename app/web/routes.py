@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import os
+import threading
+import time
+
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -23,6 +27,7 @@ from app.providers import (
 from app.store import dao
 from app.store.db import connect, init_schema
 from app.web.jobs import get_job, start_job
+from app.updater import apply_update, check_for_update, request_restart
 from app.web.review_view import build_evidence, build_review_view
 
 _TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
@@ -187,6 +192,8 @@ def _render_settings(request: Request, *, settings=None, saved: bool = False,
         test_result = test_result.replace(settings.gemini_api_key, "***")
     return _TEMPLATES.TemplateResponse(request, "settings.html", {
         "s": settings,
+        # fetch=False: never block rendering Settings on a network round-trip
+        "update_status": check_for_update(fetch=False),
         "masked_key": _masked_key(settings.gemini_api_key),
         "signature": embedding_signature(settings),
         "saved": saved, "test_result": test_result, "test_ok": test_ok,
@@ -423,4 +430,35 @@ def run_match(request: Request, course_id: int, mode: str = "fast"):
     return _TEMPLATES.TemplateResponse(
         request, "_job.html",
         {"job": get_job(job_id), "done_url": f"/courses/{course_id}"},
+    )
+
+
+def _schedule_exit(delay: float = 2.5) -> None:
+    """Exit shortly after responding, so ./run's loop can start the new version."""
+    def bye() -> None:
+        time.sleep(delay)
+        os._exit(0)
+    threading.Thread(target=bye, daemon=True).start()
+
+
+@router.post("/update/check", response_class=HTMLResponse)
+def update_check(request: Request):
+    return _TEMPLATES.TemplateResponse(
+        request, "_update.html", {"status": check_for_update(fetch=True)}
+    )
+
+
+@router.post("/update/apply", response_class=HTMLResponse)
+def update_apply(request: Request):
+    try:
+        summary = apply_update()
+    except RuntimeError as exc:
+        return _TEMPLATES.TemplateResponse(
+            request, "_update.html",
+            {"status": check_for_update(fetch=False), "error": str(exc)},
+        )
+    request_restart()
+    _schedule_exit()
+    return _TEMPLATES.TemplateResponse(
+        request, "_update.html", {"restarting": True, "summary": summary}
     )

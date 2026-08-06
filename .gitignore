@@ -30,3 +30,6 @@ __pycache__/
 # Python build artifacts (created by uv sync / builds)
 /build/
 *.egg-info/
+
+# Update-restart marker written by the app
+/.restart

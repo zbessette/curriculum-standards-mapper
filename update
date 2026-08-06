@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Update StandardsMap from the terminal. The same thing is available in the app
+# under Settings → Software updates; this is here for when the app won't start.
+set -uo pipefail
+cd "$(dirname "$0")"
+
+if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
+  echo "! This copy has local changes, so updating could overwrite them."
+  echo "  Commit or discard them first:  git status"
+  exit 1
+fi
+
+echo "Checking for updates…"
+git fetch --quiet || { echo "! Couldn't reach GitHub — check your connection."; exit 1; }
+
+behind=$(git rev-list --count HEAD..@{upstream} 2>/dev/null || echo 0)
+if [ "$behind" = "0" ]; then
+  echo "✓ Already up to date."
+  exit 0
+fi
+
+echo "Updating ($behind new version(s))…"
+git merge --ff-only @{upstream} || { echo "! Update failed."; exit 1; }
+uv sync --quiet && echo "✓ Updated to $(git rev-parse --short HEAD). Start it with ./run"

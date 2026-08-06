@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Start StandardsMap and open it in your browser.
+# Stays running until you press Ctrl-C. If the app updates itself it leaves a
+# .restart marker and exits; the loop below then brings the new version straight
+# back up, so an update needs no terminal work from the user.
 set -uo pipefail
 
+cd "$(dirname "$0")"
 PORT="${PORT:-8000}"
 
 if ! command -v uv >/dev/null 2>&1; then
@@ -22,6 +26,8 @@ if command -v ollama >/dev/null 2>&1 \
 fi
 
 echo "StandardsMap → http://localhost:${PORT}"
+echo "(press Ctrl-C to stop)"
+
 # Open the browser once the server actually answers, instead of a fixed sleep.
 (
   for _ in $(seq 1 40); do
@@ -34,4 +40,15 @@ echo "StandardsMap → http://localhost:${PORT}"
   done
 ) &
 
-exec uv run uvicorn app.main:app --host 127.0.0.1 --port "${PORT}"
+while true; do
+  rm -f .restart
+  uv run uvicorn app.main:app --host 127.0.0.1 --port "${PORT}"
+  if [ -f .restart ]; then
+    rm -f .restart
+    echo ""
+    echo "Restarting with the updated version…"
+    sleep 1
+    continue
+  fi
+  break
+done

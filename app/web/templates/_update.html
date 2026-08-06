@@ -1,0 +1,44 @@
+{% if restarting %}
+  <div class="job running">
+    <div class="lbl"><span class="spinner"></span>{{ summary }} Restarting…</div>
+    <div class="msg">This page reloads by itself in a few seconds. If it doesn't,
+      refresh — or if the app doesn't come back, start it again with <code>./run</code>.</div>
+  </div>
+  <script>setTimeout(function () { location.href = "/settings"; }, 8000);</script>
+{% elif error %}
+  <div class="notice bad">{{ error }}</div>
+  <button class="btn" hx-post="/update/check" hx-target="#updatebox" hx-swap="innerHTML">
+    Check again</button>
+{% else %}
+  <div class="spread">
+    <div>
+      <div class="lbl" style="font-weight:650">
+        {% if status.error %}Updates unavailable
+        {% elif status.available %}An update is available
+        {% else %}You're up to date{% endif %}
+      </div>
+      <div class="msg muted" style="font-size:13px;margin-top:4px">
+        {% if status.error %}
+          {{ status.error }}
+        {% elif status.available %}
+          {{ status.behind }} newer version{{ '' if status.behind == 1 else 's' }} available.
+          {% if status.dirty %}
+            <b>This copy has local changes</b>, so updating could overwrite them —
+            they need to be committed or discarded first.
+          {% endif %}
+        {% else %}
+          Version <code>{{ status.current }}</code>{% if status.current_date %}
+            from {{ status.current_date }}{% endif %}.
+        {% endif %}
+      </div>
+    </div>
+    <div class="card-row">
+      <button class="btn sm" hx-post="/update/check" hx-target="#updatebox" hx-swap="innerHTML">
+        Check for updates</button>
+      {% if status.can_update %}
+        <button class="btn primary sm" hx-post="/update/apply"
+                hx-target="#updatebox" hx-swap="innerHTML">Update now</button>
+      {% endif %}
+    </div>
+  </div>
+{% endif %}
