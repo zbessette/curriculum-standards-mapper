@@ -68,6 +68,11 @@ CREATE TABLE IF NOT EXISTS suggestions (
 CREATE UNIQUE INDEX IF NOT EXISTS uq_suggestions_no_chunk
     ON suggestions(course_id, standard_id)
     WHERE chunk_id IS NULL;
+
+CREATE TABLE IF NOT EXISTS meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 """
 
 

@@ -226,3 +226,16 @@ def get_course(conn: sqlite3.Connection, course_id: int) -> Course | None:
 def list_all_suggestions(conn: sqlite3.Connection) -> list[Suggestion]:
     rows = conn.execute("SELECT * FROM suggestions ORDER BY id").fetchall()
     return [_row_to_suggestion(r) for r in rows]
+
+
+def get_meta(conn: sqlite3.Connection, key: str) -> str | None:
+    row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+    return row["value"] if row else None
+
+
+def set_meta(conn: sqlite3.Connection, key: str, value: str) -> None:
+    conn.execute(
+        "INSERT INTO meta (key, value) VALUES (?, ?) "
+        "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        (key, value),
+    )
