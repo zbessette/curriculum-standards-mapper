@@ -35,6 +35,8 @@ def main(argv: list[str]) -> int:
     print(f"Ingesting into course '{course_name}' (#{course_id}):")
     exit_code = 0
     ensure_embedding_compatible(conn, settings)
+    with conn:
+        record_embedding_signature(conn, settings)
     with make_embedding_client(settings) as embed_client:
         for file_path in file_paths:
             try:
@@ -52,8 +54,6 @@ def main(argv: list[str]) -> int:
                 filename=document.filename, quality=document.extract_quality,
                 n_chunks=n_chunks,
             ))
-    with conn:
-        record_embedding_signature(conn, settings)
     return exit_code
 
 

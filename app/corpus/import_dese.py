@@ -44,6 +44,8 @@ def main(argv: list[str]) -> int:
     conn = connect(settings.db_path)
     init_schema(conn)
     ensure_embedding_compatible(conn, settings)
+    with conn:
+        record_embedding_signature(conn, settings)
     with make_embedding_client(settings) as embed_client:
         framework_id = load_framework(
             conn, embed_client,
@@ -51,8 +53,6 @@ def main(argv: list[str]) -> int:
             parsed=parsed,
             imported_at=_dt.datetime.now().isoformat(timespec="seconds"),
         )
-    with conn:
-        record_embedding_signature(conn, settings)
     print(f"Imported framework #{framework_id} into {settings.db_path}")
     return 0
 

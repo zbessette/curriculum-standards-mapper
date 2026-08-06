@@ -38,3 +38,12 @@ def test_missing_output_text_raises_clear_error():
 def test_missing_api_key_raises():
     with pytest.raises(ValueError, match="API key"):
         GeminiChatClient(model="m", api_key="").complete("x")
+
+
+def test_http_error_includes_response_body():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429, text='{"error":{"message":"quota exceeded"}}')
+
+    with pytest.raises(httpx.HTTPStatusError) as err:
+        _client(handler).complete("x")
+    assert "quota exceeded" in str(err.value)

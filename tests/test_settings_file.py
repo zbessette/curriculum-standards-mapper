@@ -50,3 +50,14 @@ def test_corrupt_settings_file_falls_back_to_defaults(monkeypatch, tmp_path):
     monkeypatch.setenv("SMT_DATA_DIR", str(tmp_path))
     (tmp_path / "settings.json").write_text("{not json")
     assert get_settings().provider == "ollama"
+
+
+def test_non_object_settings_file_falls_back_to_defaults(monkeypatch, tmp_path):
+    monkeypatch.setenv("SMT_DATA_DIR", str(tmp_path))
+    (tmp_path / "settings.json").write_text("[1, 2, 3]")
+    assert get_settings().provider == "ollama"      # must not raise
+
+
+def test_api_key_not_in_repr():
+    from app.config import Settings
+    assert "sk-secret" not in repr(Settings(gemini_api_key="sk-secret"))

@@ -18,7 +18,7 @@ class Settings:
     embedding_model: str = "mxbai-embed-large"
     chat_model: str = "qwen2.5:7b"
     gemini_host: str = "https://generativelanguage.googleapis.com"
-    gemini_api_key: str = ""
+    gemini_api_key: str = field(default="", repr=False)
     gemini_embedding_model: str = "gemini-embedding-001"
     gemini_chat_model: str = "gemini-3.5-flash-lite"
     gemini_output_dimensionality: int = 768
@@ -43,12 +43,13 @@ def settings_path() -> Path:
 
 
 def load_settings_file() -> dict:
-    """Read data/settings.json. Returns {} if absent or unreadable."""
+    """Read data/settings.json. Returns {} if absent, unreadable, or not a JSON object."""
     path = settings_path()
     try:
-        return json.loads(path.read_text())
+        data = json.loads(path.read_text())
     except (OSError, json.JSONDecodeError):
         return {}
+    return data if isinstance(data, dict) else {}
 
 
 def save_settings_file(values: dict) -> None:
@@ -62,7 +63,9 @@ def save_settings_file(values: dict) -> None:
 
 def _coerce(default, raw):
     if isinstance(default, bool):
-        return bool(raw)
+        if isinstance(raw, bool):
+            return raw
+        return str(raw).strip().lower() in ("1", "true", "yes", "on")
     if isinstance(default, Path):
         return Path(raw)
     if isinstance(default, int):
@@ -78,8 +81,8 @@ _ENV_KEYS = {
     "SMT_EMBEDDING_MODEL": "embedding_model",
     "SMT_CHAT_MODEL": "chat_model",
     "SMT_GEMINI_HOST": "gemini_host",
-    "SMT_GEMINI_API_KEY": "gemini_api_key",
     "GEMINI_API_KEY": "gemini_api_key",
+    "SMT_GEMINI_API_KEY": "gemini_api_key",  # more specific: wins over bare GEMINI_API_KEY
     "SMT_GEMINI_EMBEDDING_MODEL": "gemini_embedding_model",
     "SMT_GEMINI_CHAT_MODEL": "gemini_chat_model",
     "SMT_GEMINI_DIM": "gemini_output_dimensionality",

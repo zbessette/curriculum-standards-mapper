@@ -5,6 +5,20 @@ import httpx
 _DEFAULT_HOST = "https://generativelanguage.googleapis.com"
 
 
+def _raise_with_body(resp: httpx.Response, api_key: str) -> None:
+    """raise_for_status(), but keep the API's error body — that is where the real
+    reason lives. The key is redacted in case a provider echoes the request."""
+    try:
+        resp.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        detail = resp.text[:500]
+        if api_key:
+            detail = detail.replace(api_key, "***")
+        raise httpx.HTTPStatusError(
+            f"{exc} Response body: {detail}", request=exc.request, response=exc.response
+        ) from exc
+
+
 class GeminiChatClient:
     """Text generation via the Gemini Interactions API (satisfies ChatClient)."""
 
@@ -29,7 +43,7 @@ class GeminiChatClient:
                 "response_format": {"type": "text", "mime_type": "application/json"},
             },
         )
-        resp.raise_for_status()
+        _raise_with_body(resp, self.api_key)
         body = resp.json()
         if "output_text" not in body:
             raise ValueError(

@@ -3,9 +3,9 @@ from __future__ import annotations
 import sqlite3
 
 from app.config import Settings
-from app.embed.client import OllamaEmbeddingClient
+from app.embed.client import EmbeddingClient, OllamaEmbeddingClient
 from app.embed.gemini import GeminiEmbeddingClient
-from app.llm.client import OllamaChatClient
+from app.llm.client import ChatClient, OllamaChatClient
 from app.llm.gemini import GeminiChatClient
 from app.store import dao
 
@@ -26,7 +26,7 @@ class EmbeddingMismatch(RuntimeError):
         self.requested = requested
 
 
-def make_embedding_client(settings: Settings):
+def make_embedding_client(settings: Settings) -> EmbeddingClient:
     if settings.provider == "gemini":
         if not settings.gemini_api_key:
             raise ValueError("Gemini selected but no API key is set (Settings -> API key).")
@@ -38,7 +38,7 @@ def make_embedding_client(settings: Settings):
     return OllamaEmbeddingClient(model=settings.embedding_model, host=settings.ollama_host)
 
 
-def make_chat_client(settings: Settings):
+def make_chat_client(settings: Settings) -> ChatClient:
     if settings.provider == "gemini":
         if not settings.gemini_api_key:
             raise ValueError("Gemini selected but no API key is set (Settings -> API key).")
@@ -50,16 +50,35 @@ def make_chat_client(settings: Settings):
 
 
 def embedding_signature(settings: Settings) -> str:
+    """Identifies the vector space of stored embeddings.
+
+    The Gemini branch includes output dimensionality because it changes the vector
+    length. The Ollama branch does not: the model alone determines the dimension.
+    """
     if settings.provider == "gemini":
-        return f"gemini:{settings.gemini_embedding_model}"
+        return (f"gemini:{settings.gemini_embedding_model}"
+                f":{settings.gemini_output_dimensionality}")
     return f"ollama:{settings.embedding_model}"
 
 
+def _has_embeddings(conn: sqlite3.Connection) -> bool:
+    row = conn.execute(
+        "SELECT EXISTS(SELECT 1 FROM standards WHERE embedding IS NOT NULL) "
+        "OR EXISTS(SELECT 1 FROM chunks WHERE embedding IS NOT NULL)"
+    ).fetchone()
+    return bool(row[0])
+
+
 def ensure_embedding_compatible(conn: sqlite3.Connection, settings: Settings) -> None:
-    """Raise EmbeddingMismatch if stored vectors came from a different model."""
+    """Raise EmbeddingMismatch if stored vectors came from a different model.
+
+    A database with no embeddings yet is always compatible — the signature is simply
+    re-stamped. Note: a database populated before this guard existed has no recorded
+    signature, so its first run after upgrading is necessarily unguarded.
+    """
     stored = dao.get_meta(conn, _SIGNATURE_KEY)
     requested = embedding_signature(settings)
-    if stored is not None and stored != requested:
+    if stored is not None and stored != requested and _has_embeddings(conn):
         raise EmbeddingMismatch(stored, requested)
 
 
