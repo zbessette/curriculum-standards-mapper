@@ -1,54 +1,122 @@
 from __future__ import annotations
 
+import json
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from pathlib import Path
+
+SETTINGS_FILENAME = "settings.json"
 
 
 @dataclass
 class Settings:
     db_path: Path = field(default_factory=lambda: Path("data") / "standards.db")
     uploads_dir: Path = field(default_factory=lambda: Path("data") / "uploads")
+    # --- AI provider ---
+    provider: str = "ollama"  # ollama | gemini
     ollama_host: str = "http://localhost:11434"
     embedding_model: str = "mxbai-embed-large"
     chat_model: str = "qwen2.5:7b"
+    gemini_host: str = "https://generativelanguage.googleapis.com"
+    gemini_api_key: str = ""
+    gemini_embedding_model: str = "gemini-embedding-001"
+    gemini_chat_model: str = "gemini-3.5-flash-lite"
+    gemini_output_dimensionality: int = 768
+    # --- matching ---
     default_engine_mode: str = "auto"  # auto | fast | thorough
     sim_high: float = 0.80
     sim_med: float = 0.68
     sim_floor: float = 0.55
     top_k: int = 5
+    evidence_per_standard: int = 3
+    # --- ingestion ---
     chunk_max_chars: int = 800
     chunk_overlap: int = 100
-    evidence_per_standard: int = 3
+
+
+def data_dir() -> Path:
+    return Path(os.environ.get("SMT_DATA_DIR", "data"))
+
+
+def settings_path() -> Path:
+    return data_dir() / SETTINGS_FILENAME
+
+
+def load_settings_file() -> dict:
+    """Read data/settings.json. Returns {} if absent or unreadable."""
+    path = settings_path()
+    try:
+        return json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def save_settings_file(values: dict) -> None:
+    """Write data/settings.json owner-only (it may hold an API key)."""
+    directory = data_dir()
+    directory.mkdir(parents=True, exist_ok=True)
+    path = settings_path()
+    path.write_text(json.dumps(values, indent=2, sort_keys=True))
+    os.chmod(path, 0o600)
+
+
+def _coerce(default, raw):
+    if isinstance(default, bool):
+        return bool(raw)
+    if isinstance(default, Path):
+        return Path(raw)
+    if isinstance(default, int):
+        return int(raw)
+    if isinstance(default, float):
+        return float(raw)
+    return str(raw)
+
+
+_ENV_KEYS = {
+    "SMT_PROVIDER": "provider",
+    "SMT_OLLAMA_HOST": "ollama_host",
+    "SMT_EMBEDDING_MODEL": "embedding_model",
+    "SMT_CHAT_MODEL": "chat_model",
+    "SMT_GEMINI_HOST": "gemini_host",
+    "SMT_GEMINI_API_KEY": "gemini_api_key",
+    "GEMINI_API_KEY": "gemini_api_key",
+    "SMT_GEMINI_EMBEDDING_MODEL": "gemini_embedding_model",
+    "SMT_GEMINI_CHAT_MODEL": "gemini_chat_model",
+    "SMT_GEMINI_DIM": "gemini_output_dimensionality",
+    "SMT_ENGINE_MODE": "default_engine_mode",
+    "SMT_SIM_HIGH": "sim_high",
+    "SMT_SIM_MED": "sim_med",
+    "SMT_SIM_FLOOR": "sim_floor",
+    "SMT_TOP_K": "top_k",
+    "SMT_EVIDENCE_PER_STANDARD": "evidence_per_standard",
+    "SMT_CHUNK_MAX_CHARS": "chunk_max_chars",
+    "SMT_CHUNK_OVERLAP": "chunk_overlap",
+}
 
 
 def get_settings() -> Settings:
-    """Build Settings, applying SMT_* environment overrides (read at call time)."""
+    """Build Settings: dataclass defaults -> data/settings.json -> SMT_* env vars."""
+    defaults = {f.name: getattr(Settings(), f.name) for f in fields(Settings)}
     kwargs: dict = {}
-    data_dir = os.environ.get("SMT_DATA_DIR")
-    if data_dir:
-        kwargs["db_path"] = Path(data_dir) / "standards.db"
-        kwargs["uploads_dir"] = Path(data_dir) / "uploads"
-    if v := os.environ.get("SMT_OLLAMA_HOST"):
-        kwargs["ollama_host"] = v
-    if v := os.environ.get("SMT_EMBEDDING_MODEL"):
-        kwargs["embedding_model"] = v
-    if v := os.environ.get("SMT_CHAT_MODEL"):
-        kwargs["chat_model"] = v
-    if v := os.environ.get("SMT_ENGINE_MODE"):
-        kwargs["default_engine_mode"] = v
-    if v := os.environ.get("SMT_SIM_HIGH"):
-        kwargs["sim_high"] = float(v)
-    if v := os.environ.get("SMT_SIM_MED"):
-        kwargs["sim_med"] = float(v)
-    if v := os.environ.get("SMT_SIM_FLOOR"):
-        kwargs["sim_floor"] = float(v)
-    if v := os.environ.get("SMT_TOP_K"):
-        kwargs["top_k"] = int(v)
-    if v := os.environ.get("SMT_CHUNK_MAX_CHARS"):
-        kwargs["chunk_max_chars"] = int(v)
-    if v := os.environ.get("SMT_CHUNK_OVERLAP"):
-        kwargs["chunk_overlap"] = int(v)
-    if v := os.environ.get("SMT_EVIDENCE_PER_STANDARD"):
-        kwargs["evidence_per_standard"] = int(v)
+
+    for key, raw in load_settings_file().items():
+        if key in defaults:
+            try:
+                kwargs[key] = _coerce(defaults[key], raw)
+            except (TypeError, ValueError):
+                continue
+
+    for env_name, attr in _ENV_KEYS.items():
+        raw = os.environ.get(env_name)
+        if raw:
+            try:
+                kwargs[attr] = _coerce(defaults[attr], raw)
+            except (TypeError, ValueError):
+                continue
+
+    directory = os.environ.get("SMT_DATA_DIR")
+    if directory:
+        kwargs["db_path"] = Path(directory) / "standards.db"
+        kwargs["uploads_dir"] = Path(directory) / "uploads"
+
     return Settings(**kwargs)
