@@ -14,6 +14,8 @@
     <nav class="nav">
       <a class="navlink {% if path == '/' or path.startswith('/courses') or path.startswith('/review') %}on{% endif %}"
          href="/">Courses</a>
+      <a class="navlink {% if path.startswith('/frameworks') %}on{% endif %}"
+         href="/frameworks">Standards</a>
       <a class="navlink {% if path.startswith('/coverage') %}on{% endif %}"
          href="/coverage?framework_id=1">Coverage</a>
       <a class="navlink {% if path.startswith('/settings') %}on{% endif %}"

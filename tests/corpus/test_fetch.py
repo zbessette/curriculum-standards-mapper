@@ -39,3 +39,34 @@ def test_parse_downloaded_dispatches_on_kind(tmp_path, monkeypatch):
     parse_downloaded(find_source("plumbing"), tmp_path / "a.docx")
     parse_downloaded(find_source("dlcs"), tmp_path / "b.pdf")
     assert "docx" in calls and "pdf" in calls
+
+
+def test_html_maintenance_page_is_rejected_not_parsed(tmp_path):
+    """Publishers can answer 200 with an HTML notice; that must not reach the parser."""
+    page = b"<!DOCTYPE html><html><head><title>Systems Maintenance</title></head></html>"
+    client = httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, content=page)))
+    with pytest.raises(DownloadError, match="web page instead"):
+        download_source(find_source("plumbing"), tmp_path, client=client)
+    assert not (tmp_path / "plumbing.docx").exists(), "must not save the junk"
+
+
+def test_truncated_or_wrong_file_type_is_rejected(tmp_path):
+    client = httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, content=b"not a document at all")))
+    with pytest.raises(DownloadError, match="moved or been replaced"):
+        download_source(find_source("plumbing"), tmp_path, client=client)
+
+
+def test_a_real_docx_payload_is_accepted(tmp_path):
+    client = httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, content=b"PK\x03\x04 real docx bytes")))
+    path = download_source(find_source("plumbing"), tmp_path, client=client)
+    assert path.exists() and path.read_bytes().startswith(b"PK")
+
+
+def test_a_real_pdf_payload_is_accepted(tmp_path):
+    client = httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, content=b"%PDF-1.7 real pdf")))
+    path = download_source(find_source("dlcs"), tmp_path, client=client)
+    assert path.suffix == ".pdf" and path.read_bytes().startswith(b"%PDF")

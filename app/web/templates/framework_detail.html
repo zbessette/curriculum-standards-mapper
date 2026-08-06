@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ framework.name }} · StandardsMap{% endblock %}
+{% block subtitle %}{{ framework.name }}{% endblock %}
+{% block body %}
+<div class="main">
+  <a class="back" href="/frameworks">← All frameworks</a>
+
+  <div class="page-head">
+    <div class="grow">
+      <h2>{{ framework.name }}</h2>
+      <p class="sub">
+        {{ parents|length }} standards · {{ skill_count }} skills
+        {% if framework.imported_at %} · last refreshed {{ framework.imported_at[:10] }}{% endif %}
+        {% if framework.source_url %}
+          · <a href="{{ framework.source_url }}" target="_blank" rel="noopener">source</a>
+        {% endif %}
+      </p>
+    </div>
+  </div>
+
+  <p class="sub">These are the exact skills your curricula get matched against. A
+    <b>[retired]</b> marker means the publisher removed it, but you had already mapped it,
+    so it was kept rather than deleted.</p>
+
+  {% for parent in parents %}
+    <div class="card">
+      <div class="muted" style="font-size:12px">{{ parent.strand }}</div>
+      <div style="font-weight:650;font-size:15px;margin-top:2px">
+        {{ parent.code }} — {{ parent.text }}</div>
+      <div class="doclist" style="margin-top:10px">
+        {% for skill in children.get(parent.id, []) %}
+          <div class="doc">
+            <span>{{ skill.text }}</span>
+            <span class="muted" style="white-space:nowrap">{{ skill.code }}</span>
+          </div>
+        {% else %}
+          <div class="doc"><span class="muted">No skills listed.</span></div>
+        {% endfor %}
+      </div>
+    </div>
+  {% else %}
+    <div class="empty"><div class="big">Nothing imported</div>
+      This framework has no standards stored.</div>
+  {% endfor %}
+</div>
+{% endblock %}

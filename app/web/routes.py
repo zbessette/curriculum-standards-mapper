@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from collections import Counter
 import threading
 import time
 
@@ -13,6 +14,10 @@ from fastapi.templating import Jinja2Templates
 
 from app.config import apply_overrides, get_settings, load_settings_file, save_settings_file
 from app.corpus.docx_parser import parse_docx
+from app.corpus.catalog import find_source, list_sources
+from app.corpus.csv_parser import CsvFormatError, parse_csv
+from app.corpus.fetch import DownloadError, download_source, parse_downloaded
+from app.corpus.sync import sync_framework
 from app.corpus.import_dese import DEFAULT_DOCX, FRAMEWORK_NAME, SOURCE_URL, VERSION
 from app.corpus.importer import load_framework
 from app.coverage.compute import build_coverage
@@ -462,3 +467,159 @@ def update_apply(request: Request):
     return _TEMPLATES.TemplateResponse(
         request, "_update.html", {"restarting": True, "summary": summary}
     )
+
+
+# ----------------------------------------------------------------- frameworks --
+
+def _framework_dir():
+    return Path(get_settings().uploads_dir) / "_frameworks"
+
+
+def _imported_frameworks(conn) -> dict[str, dict]:
+    """What's already in the database, keyed by name so catalog rows can match."""
+    rows = conn.execute(
+        "SELECT f.id, f.name, f.version, f.imported_at,"
+        " (SELECT count(*) FROM standards s WHERE s.framework_id = f.id AND s.level = 0)"
+        "   AS standards,"
+        " (SELECT count(*) FROM standards s WHERE s.framework_id = f.id AND s.level = 1)"
+        "   AS skills"
+        " FROM frameworks f"
+    ).fetchall()
+    return {r["name"]: dict(r) for r in rows}
+
+
+@router.get("/frameworks", response_class=HTMLResponse)
+def frameworks_page(request: Request):
+    with _db() as conn:
+        imported = _imported_frameworks(conn)
+    groups: dict[str, list] = {}
+    for source in list_sources():
+        groups.setdefault(source.category, []).append(source)
+    # Anything imported that isn't in the catalog (e.g. a CSV upload) still deserves a row.
+    catalog_names = {s.name for s in list_sources()}
+    custom = [meta for name, meta in imported.items() if name not in catalog_names]
+    return _TEMPLATES.TemplateResponse(request, "frameworks.html", {
+        "groups": groups, "imported": imported, "custom": custom,
+        "total": sum(len(v) for v in groups.values()),
+    })
+
+
+@router.post("/frameworks/{slug}/preview", response_class=HTMLResponse)
+def framework_preview(request: Request, slug: str):
+    source = find_source(slug)
+    if source is None:
+        return HTMLResponse("Unknown framework", status_code=404)
+    context: dict = {"source": source}
+    try:
+        path = download_source(source, _framework_dir())
+        parsed = parse_downloaded(source, path)
+    except DownloadError as exc:
+        context["error"] = str(exc)
+        return _TEMPLATES.TemplateResponse(request, "_framework_preview.html", context)
+    if not parsed:
+        context["error"] = (
+            "That document downloaded, but no standards could be read from it. "
+            "Its layout may have changed."
+        )
+        return _TEMPLATES.TemplateResponse(request, "_framework_preview.html", context)
+
+    context.update({
+        "parsed": parsed,
+        "skills": sum(len(s.skills) for s in parsed),
+        "strands": Counter(s.strand for s in parsed).most_common(),
+        "samples": [sk for s in parsed[:4] for sk in s.skills[:2]][:5],
+    })
+    return _TEMPLATES.TemplateResponse(request, "_framework_preview.html", context)
+
+
+def _run_sync_job(label: str, parsed, *, name: str, source_url: str | None):
+    settings = get_settings()
+
+    def work(progress):
+        conn = connect(settings.db_path)
+        try:
+            init_schema(conn)
+            ensure_embedding_compatible(conn, settings)
+            with conn:
+                record_embedding_signature(conn, settings)
+            progress(f"Embedding {sum(len(s.skills) for s in parsed)} skills…")
+            with make_embedding_client(settings) as embed_client:
+                result = sync_framework(conn, embed_client, name=name,
+                                        source_url=source_url, version=None,
+                                        parsed=parsed)
+            return result.summary
+        finally:
+            conn.close()
+
+    return start_job(label, work)
+
+
+@router.post("/frameworks/{slug}/import", response_class=HTMLResponse)
+def framework_import(request: Request, slug: str):
+    source = find_source(slug)
+    if source is None:
+        return HTMLResponse("Unknown framework", status_code=404)
+    try:
+        path = download_source(source, _framework_dir())
+        parsed = parse_downloaded(source, path)
+    except DownloadError as exc:
+        return _TEMPLATES.TemplateResponse(
+            request, "_framework_preview.html", {"source": source, "error": str(exc)}
+        )
+    if not parsed:
+        return _TEMPLATES.TemplateResponse(
+            request, "_framework_preview.html",
+            {"source": source, "error": "No standards could be read from that document."},
+        )
+    job_id = _run_sync_job(f"Import {source.name}", parsed,
+                           name=source.name, source_url=source.url)
+    return _TEMPLATES.TemplateResponse(
+        request, "_job.html", {"job": get_job(job_id), "done_url": "/frameworks"}
+    )
+
+
+@router.post("/frameworks/upload", response_class=HTMLResponse)
+async def framework_upload(request: Request):
+    form = await request.form()
+    upload = form.get("file")
+    name = (form.get("name") or "").strip()
+    if upload is None or not getattr(upload, "filename", ""):
+        return HTMLResponse('<div class="notice bad">Choose a CSV file first.</div>')
+    if not name:
+        return HTMLResponse('<div class="notice bad">Give the framework a name.</div>')
+
+    directory = _framework_dir()
+    directory.mkdir(parents=True, exist_ok=True)
+    target = directory / f"custom-{Path(upload.filename).name}"
+    target.write_bytes(await upload.read())
+    try:
+        parsed = parse_csv(target)
+    except CsvFormatError as exc:
+        return HTMLResponse(f'<div class="notice bad">{exc}</div>')
+    if not parsed:
+        return HTMLResponse(
+            '<div class="notice bad">No standards found in that file.</div>'
+        )
+    job_id = _run_sync_job(f"Import {name}", parsed, name=name, source_url=None)
+    return _TEMPLATES.TemplateResponse(
+        request, "_job.html", {"job": get_job(job_id), "done_url": "/frameworks"}
+    )
+
+
+@router.get("/frameworks/{framework_id}/standards", response_class=HTMLResponse)
+def framework_standards(request: Request, framework_id: int):
+    with _db() as conn:
+        try:
+            framework = dao.get_framework(conn, framework_id)
+        except KeyError:
+            return HTMLResponse("Framework not found", status_code=404)
+        standards = dao.list_standards(conn, framework_id)
+    children: dict[int, list] = {}
+    for standard in standards:
+        if standard.level == 1:
+            children.setdefault(standard.parent_id, []).append(standard)
+    parents = [s for s in standards if s.level == 0]
+    return _TEMPLATES.TemplateResponse(request, "framework_detail.html", {
+        "framework": framework, "parents": parents, "children": children,
+        "skill_count": sum(len(v) for v in children.values()),
+    })

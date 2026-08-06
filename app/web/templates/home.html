@@ -39,13 +39,12 @@
 
   {% if not framework_id %}
     <div class="card">
-      <h3>Start by importing a standards framework</h3>
-      <p class="sub">This loads the MA Information Support Services &amp; Networking
-        framework — 14 standards containing 339 skills — and prepares each one for
-        searching. It takes about a minute and you only do it once.</p>
+      <h3>Start by choosing a standards framework</h3>
+      <p class="sub">Pick from 46 Massachusetts frameworks — all 45 Career &amp; Technical
+        programs plus Digital Literacy &amp; Computer Science — or import your own from a
+        spreadsheet. You can preview exactly what's in one before importing.</p>
       <div class="actions">
-        <button class="btn primary" hx-post="/framework/import"
-                hx-target="this" hx-swap="outerHTML">Import framework</button>
+        <a class="btn primary" href="/frameworks">Browse standards frameworks</a>
         <a class="btn" href="/help">How does this work?</a>
       </div>
     </div>

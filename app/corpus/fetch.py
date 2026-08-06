@@ -10,7 +10,14 @@ from app.corpus.catalog import FrameworkSource
 from app.corpus.docx_parser import parse_docx
 from app.corpus.models import ParsedStandard
 
-_UA = "StandardsMap (educational standards mapping tool)"
+# A browser-ish UA: doe.mass.edu serves differently to unknown agents.
+_UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
+
+# Publishers sometimes answer with HTTP 200 and an HTML page (a maintenance or
+# "moved" notice) instead of the document. raise_for_status() can't see that, so
+# check the payload actually looks like the file type we asked for.
+_MAGIC = {".docx": b"PK", ".pdf": b"%PDF"}
 
 
 class DownloadError(RuntimeError):
@@ -30,7 +37,18 @@ def download_source(source: FrameworkSource, directory: str | Path, *,
     try:
         response = client.get(source.url)
         response.raise_for_status()
-        target.write_bytes(response.content)
+        content = response.content
+        expected = _MAGIC.get(suffix)
+        if expected and not content.startswith(expected):
+            looks_like_page = content.lstrip()[:15].lower().startswith((b"<!doctype", b"<html"))
+            raise DownloadError(
+                f"The publisher returned a web page instead of the "
+                f"'{source.name}' document"
+                + (" — their site may be down for maintenance. Try again later."
+                   if looks_like_page else
+                   " — the file may have moved or been replaced.")
+            )
+        target.write_bytes(content)
     except httpx.HTTPStatusError as exc:
         raise DownloadError(
             f"'{source.name}' couldn't be downloaded (the publisher returned "

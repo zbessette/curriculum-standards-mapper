@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Standards frameworks · StandardsMap{% endblock %}
+{% block subtitle %}Standards{% endblock %}
+{% block body %}
+<div class="main">
+  <div class="page-head">
+    <div class="grow">
+      <h2>Standards frameworks</h2>
+      <p class="sub">Choose which standards to map your curricula against. You can import
+        as many as you like — each course is matched against one framework at a time.</p>
+    </div>
+  </div>
+
+  <div class="card-row" style="margin:6px 0 14px">
+    <input class="inp" id="fwsearch" placeholder="Search {{ total }} frameworks…"
+           style="max-width:340px" aria-label="Search frameworks"
+           oninput="filterFrameworks(this.value)">
+    <span class="muted" id="fwcount" style="font-size:13px"></span>
+  </div>
+
+  {% for category, sources in groups.items() %}
+    <div class="section-title fwgroup">{{ category }}</div>
+    <div class="grid fwgroup">
+      {% for s in sources %}
+        {% set meta = imported.get(s.name) %}
+        <div class="tile fwitem" data-name="{{ s.name|lower }}">
+          <div class="spread">
+            <span class="name">{{ s.name }}</span>
+            {% if meta %}<span class="pill accepted">imported</span>{% endif %}
+          </div>
+          {% if meta %}
+            <div class="facts">
+              <span><b>{{ meta.standards }}</b> standards</span>
+              <span><b>{{ meta.skills }}</b> skills</span>
+              {% if meta.imported_at %}<span>{{ meta.imported_at[:10] }}</span>{% endif %}
+            </div>
+          {% elif s.note %}
+            <div class="facts"><span>{{ s.note }}</span></div>
+          {% endif %}
+          <div class="actions">
+            {% if meta %}
+              <a class="btn sm" href="/frameworks/{{ meta.id }}/standards">Browse</a>
+              <button class="btn sm" hx-post="/frameworks/{{ s.slug }}/import"
+                      hx-target="#fwwork" hx-swap="innerHTML">Refresh</button>
+            {% else %}
+              <button class="btn sm" hx-post="/frameworks/{{ s.slug }}/preview"
+                      hx-target="#fwwork" hx-swap="innerHTML">Preview</button>
+              <button class="btn primary sm" hx-post="/frameworks/{{ s.slug }}/import"
+                      hx-target="#fwwork" hx-swap="innerHTML">Import</button>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% endfor %}
+
+  {% if custom %}
+    <div class="section-title fwgroup">Imported from a file</div>
+    <div class="grid fwgroup">
+      {% for meta in custom %}
+        <div class="tile fwitem" data-name="{{ meta.name|lower }}">
+          <div class="spread"><span class="name">{{ meta.name }}</span>
+            <span class="pill accepted">imported</span></div>
+          <div class="facts">
+            <span><b>{{ meta.standards }}</b> standards</span>
+            <span><b>{{ meta.skills }}</b> skills</span>
+          </div>
+          <div class="actions">
+            <a class="btn sm" href="/frameworks/{{ meta.id }}/standards">Browse</a>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <div id="fwwork"></div>
+
+  <div class="section-title">Not listed? Import from a spreadsheet</div>
+  <div class="card">
+    <p class="sub" style="margin-top:0">Any standards can be imported from a CSV —
+      another state's framework, your district's own list, or a
+      <a href="https://www.1edtech.org/program/casenetwork2" target="_blank"
+         rel="noopener">CASE Network</a> export. Required columns:
+      <code>standard_code</code>, <code>standard</code>, <code>skill</code>.
+      Optional: <code>strand</code>. One row per skill.</p>
+    <form hx-post="/frameworks/upload" hx-target="#fwwork" hx-swap="innerHTML"
+          hx-encoding="multipart/form-data" class="card-row">
+      <input class="inp" name="name" placeholder="Framework name"
+             style="max-width:260px" aria-label="Framework name">
+      <input type="file" name="file" accept=".csv" aria-label="CSV file">
+      <button class="btn" type="submit">Import CSV</button>
+    </form>
+  </div>
+</div>
+
+<script>
+  function filterFrameworks(term) {
+    term = (term || "").trim().toLowerCase();
+    var shown = 0;
+    document.querySelectorAll(".fwitem").forEach(function (el) {
+      var hit = !term || el.dataset.name.indexOf(term) !== -1;
+      el.style.display = hit ? "" : "none";
+      if (hit) shown++;
+    });
+    // hide a group heading + grid when nothing in it matched
+    document.querySelectorAll(".grid.fwgroup").forEach(function (grid) {
+      var any = Array.prototype.some.call(grid.querySelectorAll(".fwitem"),
+        function (el) { return el.style.display !== "none"; });
+      grid.style.display = any ? "" : "none";
+      var heading = grid.previousElementSibling;
+      if (heading && heading.classList.contains("fwgroup")) {
+        heading.style.display = any ? "" : "none";
+      }
+    });
+    document.getElementById("fwcount").textContent =
+      term ? shown + " match" + (shown === 1 ? "" : "es") : "";
+  }
+</script>
+{% endblock %}

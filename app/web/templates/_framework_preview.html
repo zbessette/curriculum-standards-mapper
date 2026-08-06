@@ -1,0 +1,36 @@
+{% if error %}
+  <div class="card" style="border-color:var(--rej-line);background:var(--rej-bg)">
+    <div class="lbl" style="font-weight:650">Couldn't preview {{ source.name }}</div>
+    <div class="msg muted" style="font-size:13px;margin-top:4px">{{ error }}</div>
+  </div>
+{% else %}
+  <div class="card">
+    <div class="spread">
+      <div>
+        <div style="font-weight:650;font-size:16px">{{ source.name }}</div>
+        <div class="muted" style="font-size:13px;margin-top:2px">
+          <b>{{ parsed|length }}</b> standards ·
+          <b>{{ skills }}</b> individual skills ·
+          <b>{{ strands|length }}</b> strands
+        </div>
+      </div>
+      <button class="btn primary" hx-post="/frameworks/{{ source.slug }}/import"
+              hx-target="#fwwork" hx-swap="innerHTML">Import this framework</button>
+    </div>
+
+    <div class="section-title" style="margin-top:16px">Strands</div>
+    <div class="doclist">
+      {% for strand, count in strands %}
+        <div class="doc"><span>{{ strand }}</span>
+          <span class="muted">{{ count }} standard{{ '' if count == 1 else 's' }}</span></div>
+      {% endfor %}
+    </div>
+
+    <div class="section-title">Example skills you'd be mapping against</div>
+    <ul class="muted" style="font-size:13.5px;margin:6px 0 0 18px;padding:0">
+      {% for sample in samples %}<li style="margin:4px 0">{{ sample|truncate(120) }}</li>{% endfor %}
+    </ul>
+    <p class="hint" style="margin-top:12px">Nothing has been saved yet — this is just a
+      look at what the published document contains.</p>
+  </div>
+{% endif %}
