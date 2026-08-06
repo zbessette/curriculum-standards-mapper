@@ -26,3 +26,7 @@ __pycache__/
 
 # Frontend build artifacts (Tailwind standalone CLI output)
 /static/dist/
+
+# Python build artifacts (created by uv sync / builds)
+/build/
+*.egg-info/
