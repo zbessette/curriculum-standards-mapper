@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
 SETTINGS_FILENAME = "settings.json"
@@ -53,12 +53,18 @@ def load_settings_file() -> dict:
 
 
 def save_settings_file(values: dict) -> None:
-    """Write data/settings.json owner-only (it may hold an API key)."""
+    """Write data/settings.json owner-only (it may hold an API key).
+
+    Created with 0600 from the start so the key is never briefly world-readable.
+    """
     directory = data_dir()
     directory.mkdir(parents=True, exist_ok=True)
     path = settings_path()
-    path.write_text(json.dumps(values, indent=2, sort_keys=True))
-    os.chmod(path, 0o600)
+    payload = json.dumps(values, indent=2, sort_keys=True)
+    fd = os.open(path, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as handle:
+        handle.write(payload)
+    os.chmod(path, 0o600)   # tighten an existing file created before this change
 
 
 def _coerce(default, raw):
@@ -123,3 +129,20 @@ def get_settings() -> Settings:
         kwargs["uploads_dir"] = Path(directory) / "uploads"
 
     return Settings(**kwargs)
+
+
+def apply_overrides(base: Settings, values: dict) -> Settings:
+    """Return a copy of `base` with known, coerced values applied.
+
+    Unknown keys, blank strings, and malformed values are ignored. Used to preview a
+    configuration (e.g. an unsaved Settings form) without persisting it.
+    """
+    defaults = {f.name: getattr(Settings(), f.name) for f in fields(Settings)}
+    kwargs: dict = {}
+    for key, raw in values.items():
+        if key in defaults and raw not in (None, ""):
+            try:
+                kwargs[key] = _coerce(defaults[key], raw)
+            except (TypeError, ValueError):
+                continue
+    return replace(base, **kwargs)

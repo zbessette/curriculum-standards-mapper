@@ -62,3 +62,46 @@ def test_settings_page_does_not_leak_key_after_failed_test(tmp_path, monkeypatch
     client = TestClient(create_app())
     resp = client.post("/settings/test")
     assert "supersecret1234" not in resp.text
+
+
+def test_test_connection_uses_submitted_form_not_saved_config(tmp_path, monkeypatch):
+    # Saved config is local Ollama; the user types Gemini + a key and clicks Test
+    # WITHOUT saving. The test must exercise Gemini (and fail against a closed port),
+    # never silently report the saved Ollama config as OK.
+    monkeypatch.setenv("SMT_DATA_DIR", str(tmp_path))
+    save_settings_file({"provider": "ollama"})
+    client = TestClient(create_app())
+    resp = client.post("/settings/test", data={
+        "provider": "gemini", "gemini_api_key": "typed-but-unsaved",
+        "gemini_host": "http://127.0.0.1:9",
+    })
+    assert resp.status_code == 200
+    assert "gemini" in resp.text.lower()
+    assert "ollama OK" not in resp.text
+    assert "typed-but-unsaved" not in resp.text      # still never echoed
+    assert get_settings().provider == "ollama"        # testing must not persist
+
+
+def test_invalid_provider_is_not_persisted(tmp_path, monkeypatch):
+    monkeypatch.setenv("SMT_DATA_DIR", str(tmp_path))
+    client = TestClient(create_app())
+    client.post("/settings", data={"provider": "garbage"})
+    assert get_settings().provider == "ollama"
+
+
+def test_form_cannot_set_non_allowlisted_settings(tmp_path, monkeypatch):
+    monkeypatch.setenv("SMT_DATA_DIR", str(tmp_path))
+    client = TestClient(create_app())
+    client.post("/settings", data={
+        "provider": "ollama", "db_path": "/etc/passwd", "uploads_dir": "/tmp/pwned",
+    })
+    s = get_settings()
+    assert "/etc/passwd" not in str(s.db_path)
+    assert "/tmp/pwned" not in str(s.uploads_dir)
+
+
+def test_short_key_is_fully_masked(tmp_path, monkeypatch):
+    monkeypatch.setenv("SMT_DATA_DIR", str(tmp_path))
+    save_settings_file({"provider": "gemini", "gemini_api_key": "abcd"})
+    client = TestClient(create_app())
+    assert "abcd" not in client.get("/settings").text

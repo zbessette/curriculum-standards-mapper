@@ -7,7 +7,7 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from app.config import get_settings, load_settings_file, save_settings_file
+from app.config import apply_overrides, get_settings, load_settings_file, save_settings_file
 from app.coverage.compute import build_coverage
 from app.coverage.exports import coverage_to_csv, coverage_to_pdf, coverage_to_xlsx
 from app.providers import embedding_signature, make_embedding_client
@@ -131,19 +131,23 @@ def export(fmt: str, framework_id: int):
 
 
 _SETTING_FIELDS = (
-    "provider", "embedding_model", "chat_model",
+    "provider", "embedding_model", "chat_model", "gemini_host",
     "gemini_embedding_model", "gemini_chat_model", "sim_floor", "top_k",
 )
 
+_VALID_PROVIDERS = ("ollama", "gemini")
+
 
 def _masked_key(key: str) -> str:
-    """Never render a key in full — only a recognisable tail."""
-    return f"••••{key[-4:]}" if len(key) >= 4 else ("••••" if key else "")
+    """Never render a key in full — only a tail, and only when it's long enough to hide."""
+    if not key:
+        return ""
+    return f"••••{key[-4:]}" if len(key) > 8 else "••••"
 
 
-def _render_settings(request: Request, *, saved: bool = False,
+def _render_settings(request: Request, *, settings=None, saved: bool = False,
                      test_result: str | None = None, test_ok: bool = False):
-    settings = get_settings()
+    settings = settings if settings is not None else get_settings()
     if test_result and settings.gemini_api_key:
         # belt-and-braces: an upstream error body must never echo the key
         test_result = test_result.replace(settings.gemini_api_key, "***")
@@ -153,6 +157,15 @@ def _render_settings(request: Request, *, saved: bool = False,
         "signature": embedding_signature(settings),
         "saved": saved, "test_result": test_result, "test_ok": test_ok,
     })
+
+
+def _settings_from_form(form) -> "object":
+    """Overlay the submitted (possibly unsaved) form values on the stored settings."""
+    values = {name: form.get(name) for name in _SETTING_FIELDS}
+    api_key = form.get("gemini_api_key")
+    if api_key:
+        values["gemini_api_key"] = api_key
+    return apply_overrides(get_settings(), values)
 
 
 @router.get("/settings", response_class=HTMLResponse)
@@ -166,8 +179,11 @@ async def save_settings(request: Request):
     values = load_settings_file()
     for name in _SETTING_FIELDS:
         raw = form.get(name)
-        if raw not in (None, ""):
-            values[name] = raw
+        if raw in (None, ""):
+            continue
+        if name == "provider" and raw not in _VALID_PROVIDERS:
+            continue      # ignore an unknown provider rather than persisting it
+        values[name] = raw
     api_key = form.get("gemini_api_key")
     if api_key:                       # blank means "keep the existing key"
         values["gemini_api_key"] = api_key
@@ -176,8 +192,9 @@ async def save_settings(request: Request):
 
 
 @router.post("/settings/test", response_class=HTMLResponse)
-def test_connection(request: Request):
-    settings = get_settings()
+async def test_connection(request: Request):
+    form = await request.form()
+    settings = _settings_from_form(form)   # test what the user typed, saved or not
     try:
         client = make_embedding_client(settings)
         try:
@@ -186,12 +203,12 @@ def test_connection(request: Request):
             client.close()
     except Exception as exc:
         return _render_settings(
-            request,
+            request, settings=settings,
             test_result=f"{settings.provider} connection failed: {type(exc).__name__}: {exc}",
             test_ok=False,
         )
     return _render_settings(
-        request,
+        request, settings=settings,
         test_result=f"{settings.provider} OK — embedding returned {len(vector)} dimensions.",
         test_ok=True,
     )
