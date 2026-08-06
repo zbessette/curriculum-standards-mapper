@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# One-time setup for StandardsMap.
+# Safety: this script never downloads-and-executes an installer for you. Anything
+# that needs installing is printed as an exact command for you to run yourself.
+set -uo pipefail
+
+say()  { printf "\n\033[1m%s\033[0m\n" "$1"; }
+ok()   { printf "  ✓ %s\n" "$1"; }
+warn() { printf "  ! %s\n" "$1"; }
+
+say "StandardsMap setup"
+
+# 1. uv (Python toolchain) -------------------------------------------------
+if command -v uv >/dev/null 2>&1; then
+  ok "uv $(uv --version 2>/dev/null | awk '{print $2}')"
+else
+  warn "uv is not installed. It manages Python for this app."
+  echo   "    Install it, then re-run ./setup :"
+  echo   "      macOS/Linux:  curl -LsSf https://astral.sh/uv/install.sh | sh"
+  echo   "      or with brew: brew install uv"
+  exit 1
+fi
+
+# 2. Python dependencies ---------------------------------------------------
+say "Installing Python dependencies"
+if uv sync --quiet; then ok "dependencies ready"; else warn "uv sync failed"; exit 1; fi
+
+# 3. AI provider -----------------------------------------------------------
+say "AI provider"
+echo "  StandardsMap can use either:"
+echo "    [1] Local models via Ollama — private, offline, free (downloads ~700MB)"
+echo "    [2] Google Gemini API       — no downloads, needs an API key"
+printf "  Choose 1 or 2 [1]: "
+read -r choice || choice=1
+choice="${choice:-1}"
+
+if [ "$choice" = "2" ]; then
+  ok "Gemini selected"
+  echo "    Get a key at https://aistudio.google.com/apikey"
+  echo "    Then start the app and paste it on the Settings page."
+  echo "    (Nothing else to install.)"
+else
+  if command -v ollama >/dev/null 2>&1; then
+    ok "ollama installed"
+    if ! curl -sf http://localhost:11434/api/tags >/dev/null 2>&1; then
+      warn "Ollama isn't running — starting it"
+      (ollama serve >/dev/null 2>&1 &)
+      for _ in $(seq 1 20); do
+        curl -sf http://localhost:11434/api/tags >/dev/null 2>&1 && break
+        sleep 1
+      done
+    fi
+    if curl -sf http://localhost:11434/api/tags 2>/dev/null | grep -q "mxbai-embed-large"; then
+      ok "embedding model present"
+    else
+      say "Downloading the embedding model (~700MB, one time)"
+      ollama pull mxbai-embed-large || warn "pull failed — run 'ollama pull mxbai-embed-large' yourself"
+    fi
+    echo "  Optional: for AI-verified matching, also run: ollama pull qwen2.5:7b"
+  else
+    warn "Ollama is not installed."
+    echo   "    Install it from https://ollama.com/download , then re-run ./setup"
+    echo   "    — or re-run and choose [2] to use Google Gemini instead (no install)."
+  fi
+fi
+
+say "Setup complete"
+echo "  Start the app with:   ./run"
+echo "  Then open:            http://localhost:8000"
