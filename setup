@@ -6,7 +6,10 @@ set -uo pipefail
 
 say()  { printf "\n\033[1m%s\033[0m\n" "$1"; }
 ok()   { printf "  ✓ %s\n" "$1"; }
-warn() { printf "  ! %s\n" "$1"; }
+# Track whether anything still needs the user's attention, so the closing message
+# never says "complete" right after warning them something is missing.
+NEEDS_ATTENTION=0
+warn() { printf "  ! %s\n" "$1"; NEEDS_ATTENTION=1; }
 
 say "StandardsMap setup"
 
@@ -43,7 +46,8 @@ else
   if command -v ollama >/dev/null 2>&1; then
     ok "ollama installed"
     if ! curl -sf http://localhost:11434/api/tags >/dev/null 2>&1; then
-      warn "Ollama isn't running — starting it"
+      echo "  · Ollama isn't running — starting it in the background"
+      echo "    (it keeps running after you close the app; stop it with: pkill ollama)"
       (ollama serve >/dev/null 2>&1 &)
       for _ in $(seq 1 20); do
         curl -sf http://localhost:11434/api/tags >/dev/null 2>&1 && break
@@ -64,6 +68,11 @@ else
   fi
 fi
 
-say "Setup complete"
+if [ "$NEEDS_ATTENTION" -eq 0 ]; then
+  say "Setup complete"
+else
+  say "Setup finished — one thing above still needs your attention"
+  echo "  The app will also tell you what's missing once it's running."
+fi
 echo "  Start the app with:   ./run"
 echo "  Then open:            http://localhost:8000"
