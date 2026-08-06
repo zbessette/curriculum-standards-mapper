@@ -6,8 +6,8 @@ from collections import Counter
 import httpx
 
 from app.config import get_settings
-from app.llm.client import OllamaChatClient
 from app.match.matcher import match_course, resolve_engine_mode
+from app.providers import make_chat_client
 from app.store import dao
 from app.store.db import connect, init_schema
 from app.store.models import Suggestion
@@ -73,13 +73,16 @@ def main(argv: list[str]) -> int:
         print(f"No framework #{framework_id}. Import a framework first.")
         return 1
 
-    available = _chat_model_available(settings.ollama_host, settings.chat_model)
+    if settings.provider == "gemini":
+        available = bool(settings.gemini_api_key)
+    else:
+        available = _chat_model_available(settings.ollama_host, settings.chat_model)
     mode = resolve_engine_mode(requested, chat_available=available)
     print(f"Matching '{course_name}' against framework #{framework_id} in {mode} mode...")
 
     chat_client = None
     if mode == "thorough":
-        chat_client = OllamaChatClient(model=settings.chat_model, host=settings.ollama_host)
+        chat_client = make_chat_client(settings)
     try:
         written = match_course(conn, course_id=course.id, framework_id=framework_id,
                                engine_mode=mode, settings=settings, chat_client=chat_client)

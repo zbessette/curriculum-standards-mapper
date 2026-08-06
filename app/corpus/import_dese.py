@@ -8,7 +8,9 @@ from app.config import get_settings
 from app.corpus.docx_parser import parse_docx
 from app.corpus.importer import load_framework
 from app.corpus.models import ParsedStandard
-from app.embed.client import OllamaEmbeddingClient
+from app.providers import (
+    ensure_embedding_compatible, make_embedding_client, record_embedding_signature,
+)
 from app.store.db import connect, init_schema
 
 FRAMEWORK_NAME = "MA Information Support Services & Networking"
@@ -41,15 +43,16 @@ def main(argv: list[str]) -> int:
 
     conn = connect(settings.db_path)
     init_schema(conn)
-    with OllamaEmbeddingClient(
-        model=settings.embedding_model, host=settings.ollama_host
-    ) as embed_client:
+    ensure_embedding_compatible(conn, settings)
+    with make_embedding_client(settings) as embed_client:
         framework_id = load_framework(
             conn, embed_client,
             name=FRAMEWORK_NAME, source_url=SOURCE_URL, version=VERSION,
             parsed=parsed,
             imported_at=_dt.datetime.now().isoformat(timespec="seconds"),
         )
+    with conn:
+        record_embedding_signature(conn, settings)
     print(f"Imported framework #{framework_id} into {settings.db_path}")
     return 0
 

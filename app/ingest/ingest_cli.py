@@ -3,8 +3,10 @@ from __future__ import annotations
 import sys
 
 from app.config import get_settings
-from app.embed.client import OllamaEmbeddingClient
 from app.ingest.ingest import ingest_document
+from app.providers import (
+    ensure_embedding_compatible, make_embedding_client, record_embedding_signature,
+)
 from app.store import dao
 from app.store.db import connect, init_schema
 
@@ -32,9 +34,8 @@ def main(argv: list[str]) -> int:
 
     print(f"Ingesting into course '{course_name}' (#{course_id}):")
     exit_code = 0
-    with OllamaEmbeddingClient(
-        model=settings.embedding_model, host=settings.ollama_host
-    ) as embed_client:
+    ensure_embedding_compatible(conn, settings)
+    with make_embedding_client(settings) as embed_client:
         for file_path in file_paths:
             try:
                 document_id = ingest_document(
@@ -51,6 +52,8 @@ def main(argv: list[str]) -> int:
                 filename=document.filename, quality=document.extract_quality,
                 n_chunks=n_chunks,
             ))
+    with conn:
+        record_embedding_signature(conn, settings)
     return exit_code
 
 
