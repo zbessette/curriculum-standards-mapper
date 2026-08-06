@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import threading
 import traceback
 import uuid
@@ -55,11 +56,13 @@ def start_job(label: str, work: Callable[[Callable[[str], None]], object]) -> st
 
 
 def get_job(job_id: str) -> Job | None:
+    """Returns an immutable-enough snapshot; callers never see a half-written update."""
     with _LOCK:
-        return _JOBS.get(job_id)
+        job = _JOBS.get(job_id)
+        return copy.copy(job) if job is not None else None
 
 
 def list_jobs() -> list[Job]:
-    """Most recent first."""
+    """Most recent first (snapshots)."""
     with _LOCK:
-        return [_JOBS[i] for i in reversed(_ORDER)]
+        return [copy.copy(_JOBS[i]) for i in reversed(_ORDER)]

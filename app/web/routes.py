@@ -223,13 +223,22 @@ async def test_connection(request: Request):
     )
 
 
+def _safe_done_url(done_url: str | None) -> str | None:
+    """Only allow same-origin absolute paths (never a protocol-relative //host)."""
+    if not done_url:
+        return None
+    if done_url.startswith("/") and not done_url.startswith("//"):
+        return done_url
+    return None
+
+
 @router.get("/jobs/{job_id}", response_class=HTMLResponse)
 def job_status(request: Request, job_id: str, done_url: str | None = None):
     job = get_job(job_id)
     if job is None:
         return HTMLResponse("Unknown job", status_code=404)
     return _TEMPLATES.TemplateResponse(
-        request, "_job.html", {"job": job, "done_url": done_url}
+        request, "_job.html", {"job": job, "done_url": _safe_done_url(done_url)}
     )
 
 
@@ -242,6 +251,8 @@ def import_framework(request: Request):
         conn = connect(settings.db_path)
         try:
             init_schema(conn)
+            if _first_framework_id(conn) is not None:
+                return "A framework is already loaded — nothing to do."
             ensure_embedding_compatible(conn, settings)
             with conn:
                 record_embedding_signature(conn, settings)
@@ -325,6 +336,8 @@ async def upload_documents(request: Request, course_id: int,
                         done += 1
                     except UnsupportedUpload as exc:
                         skipped.append(str(exc))
+                    except Exception as exc:  # keep going; report per-file failures
+                        skipped.append(f"{filename}: {type(exc).__name__}: {exc}")
             summary = f"Ingested {done} file(s)."
             return summary + (" Skipped: " + "; ".join(skipped) if skipped else "")
         finally:

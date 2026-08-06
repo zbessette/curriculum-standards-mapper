@@ -60,3 +60,11 @@ def test_sanitizes_path_traversal_in_filename(tmp_path, text_pdf):
                     uploads_dir=uploads)
     assert not (tmp_path.parent / "evil.pdf").exists()
     assert list(uploads.glob("*.pdf"))
+
+
+def test_dot_only_filenames_are_replaced(tmp_path):
+    from app.ingest.service import _safe_name
+    assert _safe_name("..") == "upload"
+    assert _safe_name(".") == "upload"
+    assert _safe_name("") == "upload"
+    assert _safe_name("../../real.pdf") == "real.pdf"

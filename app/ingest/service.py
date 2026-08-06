@@ -19,7 +19,10 @@ class UnsupportedUpload(ValueError):
 
 def _safe_name(filename: str) -> str:
     """Strip any directory component so an upload can't escape uploads_dir."""
-    return Path(filename).name or "upload"
+    name = Path(filename).name
+    if name in ("", ".", ".."):
+        return "upload"
+    return name
 
 
 def _unique_path(uploads_dir: Path, name: str) -> Path:
