@@ -4,6 +4,15 @@
 <div class="main">
   <h2>Courses</h2>
 
+  {% if readiness and readiness.problems and not readiness.provider_ok %}
+    <div class="setup">
+      <div class="lbl">Setup needed before matching will work</div>
+      <ul>
+        {% for problem in readiness.problems %}<li>{{ problem }}</li>{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
   {% if not framework_id %}
     <div class="job">
       <div class="lbl">No standards framework loaded yet</div>

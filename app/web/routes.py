@@ -13,6 +13,7 @@ from app.corpus.import_dese import DEFAULT_DOCX, FRAMEWORK_NAME, SOURCE_URL, VER
 from app.corpus.importer import load_framework
 from app.coverage.compute import build_coverage
 from app.coverage.exports import coverage_to_csv, coverage_to_pdf, coverage_to_xlsx
+from app.environment import check_readiness
 from app.ingest.service import UnsupportedUpload, save_and_ingest
 from app.match.matcher import match_course
 from app.providers import (
@@ -42,12 +43,13 @@ def _db():
 @router.get("/", response_class=HTMLResponse)
 def home(request: Request):
     with _db() as conn:
-        framework = conn.execute("SELECT id FROM frameworks ORDER BY id LIMIT 1").fetchone()
-        framework_id = framework["id"] if framework else 0
+        framework_id = _first_framework_id(conn)
         courses = dao.list_courses(conn)
-        return _TEMPLATES.TemplateResponse(
-            request, "home.html", {"courses": courses, "framework_id": framework_id}
-        )
+        readiness = check_readiness(conn, get_settings())
+        return _TEMPLATES.TemplateResponse(request, "home.html", {
+            "courses": courses, "framework_id": framework_id or 0,
+            "readiness": readiness,
+        })
 
 
 @router.get("/review", response_class=HTMLResponse)
