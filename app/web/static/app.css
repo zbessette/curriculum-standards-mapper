@@ -78,3 +78,18 @@ table.matrix td.cell { text-align:center; }
 .notice.ok { background:var(--hi-bg); color:var(--hi); border:1px solid #a7f3d0; }
 .notice.bad { background:#fff1f2; color:var(--rej); border:1px solid #fecdd3; }
 .navlink { margin-left:14px; font-size:13px; color:var(--muted); }
+.job { border:1px solid var(--line); border-radius:12px; padding:12px 14px;
+  margin:12px 0; background:var(--panel); }
+.job.running { border-color:#c7d2fe; background:var(--brand-50); }
+.job.error { border-color:#fecdd3; background:#fff1f2; }
+.job .lbl { font-weight:600; }
+.job .msg { font-size:13px; color:var(--muted); margin-top:4px; }
+.spinner { display:inline-block; width:12px; height:12px; margin-right:8px;
+  border:2px solid #c7d2fe; border-top-color:var(--brand); border-radius:50%;
+  animation:spin .7s linear infinite; vertical-align:-1px; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.card-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.doclist { margin:10px 0; }
+.doclist .doc { display:flex; justify-content:space-between; padding:7px 10px;
+  border-bottom:1px solid var(--line); font-size:13px; }
+.warn { font-size:12px; color:var(--med); }

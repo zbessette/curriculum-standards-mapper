@@ -8,11 +8,18 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from app.config import apply_overrides, get_settings, load_settings_file, save_settings_file
+from app.corpus.docx_parser import parse_docx
+from app.corpus.import_dese import DEFAULT_DOCX, FRAMEWORK_NAME, SOURCE_URL, VERSION
+from app.corpus.importer import load_framework
 from app.coverage.compute import build_coverage
 from app.coverage.exports import coverage_to_csv, coverage_to_pdf, coverage_to_xlsx
-from app.providers import embedding_signature, make_embedding_client
+from app.providers import (
+    embedding_signature, ensure_embedding_compatible, make_chat_client,
+    make_embedding_client, record_embedding_signature,
+)
 from app.store import dao
 from app.store.db import connect, init_schema
+from app.web.jobs import get_job, start_job
 from app.web.review_view import build_evidence, build_review_view
 
 _TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
@@ -211,4 +218,43 @@ async def test_connection(request: Request):
         request, settings=settings,
         test_result=f"{settings.provider} OK — embedding returned {len(vector)} dimensions.",
         test_ok=True,
+    )
+
+
+@router.get("/jobs/{job_id}", response_class=HTMLResponse)
+def job_status(request: Request, job_id: str, done_url: str | None = None):
+    job = get_job(job_id)
+    if job is None:
+        return HTMLResponse("Unknown job", status_code=404)
+    return _TEMPLATES.TemplateResponse(
+        request, "_job.html", {"job": job, "done_url": done_url}
+    )
+
+
+@router.post("/framework/import", response_class=HTMLResponse)
+def import_framework(request: Request):
+    settings = get_settings()
+
+    def work(progress):
+        # Own connection: sqlite3 connections belong to the thread that made them.
+        conn = connect(settings.db_path)
+        try:
+            init_schema(conn)
+            ensure_embedding_compatible(conn, settings)
+            with conn:
+                record_embedding_signature(conn, settings)
+            progress("Parsing the standards document…")
+            parsed = parse_docx(DEFAULT_DOCX)
+            total = sum(len(s.skills) for s in parsed)
+            progress(f"Embedding {total} skills — this can take a minute…")
+            with make_embedding_client(settings) as embed_client:
+                load_framework(conn, embed_client, name=FRAMEWORK_NAME,
+                               source_url=SOURCE_URL, version=VERSION, parsed=parsed)
+            return f"Imported {len(parsed)} standards and {total} skills."
+        finally:
+            conn.close()
+
+    job_id = start_job("Framework import", work)
+    return _TEMPLATES.TemplateResponse(
+        request, "_job.html", {"job": get_job(job_id), "done_url": "/"}
     )

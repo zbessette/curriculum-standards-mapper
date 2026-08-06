@@ -1,0 +1,18 @@
+{% if job.status == 'running' %}
+<div class="job running" hx-get="/jobs/{{ job.id }}{% if done_url %}?done_url={{ done_url }}{% endif %}" hx-trigger="load delay:1s"
+     hx-target="this" hx-swap="outerHTML">
+  <div class="lbl"><span class="spinner"></span>{{ job.label }} — working…</div>
+  {% if job.message %}<div class="msg">{{ job.message }}</div>{% endif %}
+</div>
+{% elif job.status == 'error' %}
+<div class="job error">
+  <div class="lbl">{{ job.label }} failed</div>
+  <div class="msg">{{ job.error }}</div>
+</div>
+{% else %}
+<div class="job" hx-get="{{ done_url or '/' }}" hx-trigger="load delay:600ms"
+     hx-target="body" hx-swap="innerHTML" hx-push-url="true">
+  <div class="lbl">{{ job.label }} complete</div>
+  <div class="msg">{{ job.result }}</div>
+</div>
+{% endif %}
