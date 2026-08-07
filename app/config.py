@@ -43,11 +43,17 @@ def settings_path() -> Path:
 
 
 def load_settings_file() -> dict:
-    """Read data/settings.json. Returns {} if absent, unreadable, or not a JSON object."""
+    """Read data/settings.json. Returns {} if absent, unreadable, or not a JSON object.
+
+    utf-8-sig, not utf-8: Notepad is the editor a Windows user reaches for and it
+    writes a byte-order mark, which json.loads rejects. Without an explicit
+    encoding this also fell back to the locale code page on Windows, where a
+    UnicodeDecodeError would escape the handler below and crash startup.
+    """
     path = settings_path()
     try:
-        data = json.loads(path.read_text())
-    except (OSError, json.JSONDecodeError):
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         return {}
     return data if isinstance(data, dict) else {}
 
@@ -56,15 +62,19 @@ def save_settings_file(values: dict) -> None:
     """Write data/settings.json owner-only (it may hold an API key).
 
     Created with 0600 from the start so the key is never briefly world-readable.
+    Windows ignores POSIX mode bits — there the file's protection comes from
+    living inside the user's own profile directory, so don't pretend otherwise
+    by calling chmod for an effect it won't have.
     """
     directory = data_dir()
     directory.mkdir(parents=True, exist_ok=True)
     path = settings_path()
     payload = json.dumps(values, indent=2, sort_keys=True)
     fd = os.open(path, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as handle:
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
         handle.write(payload)
-    os.chmod(path, 0o600)   # tighten an existing file created before this change
+    if os.name != "nt":
+        os.chmod(path, 0o600)   # tighten a file created before this change
 
 
 def _coerce(default, raw):

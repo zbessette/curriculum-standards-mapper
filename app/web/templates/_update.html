@@ -2,7 +2,8 @@
   <div class="job running">
     <div class="lbl"><span class="spinner"></span>{{ summary }} Restarting…</div>
     <div class="msg">This page reloads by itself in a few seconds. If it doesn't,
-      refresh — or if the app doesn't come back, start it again with <code>./run</code>.</div>
+      refresh — or if the app doesn't come back, start it again with
+      <code>{{ start_command() }}</code>.</div>
   </div>
   <script>setTimeout(function () { location.href = "/settings"; }, 8000);</script>
 {% elif error %}

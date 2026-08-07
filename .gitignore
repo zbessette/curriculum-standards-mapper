@@ -20,9 +20,15 @@ __pycache__/
 
 # OS / editor
 .DS_Store
+Thumbs.db
+Desktop.ini
 *.swp
 .idea/
 .vscode/
+
+# Word/Excel lock files, created just by opening a document from the repo.
+# Untracked but present, these make the tree look dirty and block self-update.
+~$*
 
 # Frontend build artifacts (Tailwind standalone CLI output)
 /static/dist/

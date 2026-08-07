@@ -1,54 +1,15 @@
 #!/usr/bin/env bash
-# Start StandardsMap and open it in your browser.
-# Stays running until you press Ctrl-C. If the app updates itself it leaves a
-# .restart marker and exits; the loop below then brings the new version straight
-# back up, so an update needs no terminal work from the user.
+# Start StandardsMap and open it in your browser (macOS / Linux).
+# Stays running until you press Ctrl-C.
+#
+# The server loop, the browser launch and the restart-after-update all live in
+# app/launcher.py so that Windows behaves identically; this only finds uv.
 set -uo pipefail
-
 cd "$(dirname "$0")"
-PORT="${PORT:-8000}"
 
 if ! command -v uv >/dev/null 2>&1; then
   echo "uv is not installed. Run ./setup first."
   exit 1
 fi
 
-# Start Ollama if this machine uses it and it isn't already up. Harmless otherwise:
-# if the app is configured for Gemini it simply never contacts Ollama.
-if command -v ollama >/dev/null 2>&1 \
-   && ! curl -sf http://localhost:11434/api/tags >/dev/null 2>&1; then
-  echo "Starting Ollama…"
-  (ollama serve >/dev/null 2>&1 &)
-  for _ in $(seq 1 15); do
-    curl -sf http://localhost:11434/api/tags >/dev/null 2>&1 && break
-    sleep 1
-  done
-fi
-
-echo "StandardsMap → http://localhost:${PORT}"
-echo "(press Ctrl-C to stop)"
-
-# Open the browser once the server actually answers, instead of a fixed sleep.
-(
-  for _ in $(seq 1 40); do
-    if curl -sf "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then
-      (open "http://localhost:${PORT}" 2>/dev/null \
-        || xdg-open "http://localhost:${PORT}" 2>/dev/null) || true
-      break
-    fi
-    sleep 0.5
-  done
-) &
-
-while true; do
-  rm -f .restart
-  uv run uvicorn app.main:app --host 127.0.0.1 --port "${PORT}"
-  if [ -f .restart ]; then
-    rm -f .restart
-    echo ""
-    echo "Restarting with the updated version…"
-    sleep 1
-    continue
-  fi
-  break
-done
+exec uv run python -m app.launcher "$@"

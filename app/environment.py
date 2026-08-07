@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
+from app import platform_util as pu
 from app.config import Settings
 
 
@@ -19,7 +20,7 @@ class ReadinessReport:
         return self.provider_ok and self.framework_loaded
 
 
-def _ollama_models(host: str, http: httpx.Client | None) -> list[str] | None:
+def ollama_models(host: str, http: httpx.Client | None = None) -> list[str] | None:
     """Model names installed in Ollama, or None if Ollama can't be reached."""
     client = http or httpx.Client(timeout=3.0)
     try:
@@ -46,13 +47,15 @@ def check_readiness(conn: sqlite3.Connection, settings: Settings,
                 "Add one on the Settings page."
             )
     else:
-        models = _ollama_models(settings.ollama_host, http)
+        models = ollama_models(settings.ollama_host, http)
         if models is None:
             provider_ok = False
+            start_it = ("Open Ollama from the Start menu" if pu.IS_WINDOWS
+                        else "Start it with `ollama serve`")
             problems.append(
-                "Ollama isn't running or isn't installed. Start it with `ollama serve`, "
-                "install it from https://ollama.com, or switch to Google Gemini on the "
-                "Settings page (no local models needed)."
+                f"Ollama isn't running or isn't installed. {start_it}. "
+                f"{pu.ollama_install_hint()}. Or switch to Google Gemini on the "
+                "Settings page — no local models needed."
             )
         else:
             wanted = settings.embedding_model

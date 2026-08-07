@@ -12,6 +12,7 @@ from fastapi import APIRouter, File, Request, Response, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
+from app import platform_util as pu
 from app.config import apply_overrides, get_settings, load_settings_file, save_settings_file
 from app.corpus.docx_parser import parse_docx
 from app.corpus.catalog import find_source, list_sources
@@ -25,6 +26,7 @@ from app.coverage.exports import coverage_to_csv, coverage_to_pdf, coverage_to_x
 from app.environment import check_readiness
 from app.ingest.service import UnsupportedUpload, save_and_ingest
 from app.match.matcher import match_course
+from app.platform_util import safe_filename
 from app.providers import (
     embedding_signature, ensure_embedding_compatible, make_chat_client,
     make_embedding_client, record_embedding_signature,
@@ -36,6 +38,12 @@ from app.updater import apply_update, check_for_update, request_restart
 from app.web.review_view import build_evidence, build_review_view
 
 _TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
+# Registered as functions, not values, so a template always reflects the OS it is
+# actually running on — and so tests can flip platforms without rebuilding the app.
+_TEMPLATES.env.globals.update(
+    start_command=pu.start_command,
+    setup_command=pu.setup_command,
+)
 router = APIRouter()
 
 
@@ -590,7 +598,7 @@ async def framework_upload(request: Request):
 
     directory = _framework_dir()
     directory.mkdir(parents=True, exist_ok=True)
-    target = directory / f"custom-{Path(upload.filename).name}"
+    target = directory / f"custom-{safe_filename(upload.filename, fallback='import.csv')}"
     target.write_bytes(await upload.read())
     try:
         parsed = parse_csv(target)

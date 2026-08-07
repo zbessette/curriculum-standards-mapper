@@ -1,0 +1,22 @@
+# Normalise line endings so the same checkout is byte-identical on every OS.
+#
+# Without this, Git for Windows' core.autocrlf rewrites every text file on
+# checkout, `git status --porcelain` then reports the whole tree as modified,
+# and the self-updater refuses to run forever because it believes there are
+# local changes it would overwrite.
+* text=auto eol=lf
+
+# ...except batch files. cmd.exe can mis-parse a LF-only script, so these are
+# the one thing that must arrive with CRLF.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Never touch binaries. Line-ending conversion silently corrupts them, and the
+# bundled framework document and example curricula are part of the product.
+*.docx binary
+*.pdf binary
+*.xlsx binary
+*.db binary
+*.png binary
+*.jpg binary
+*.ico binary

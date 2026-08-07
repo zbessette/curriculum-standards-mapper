@@ -53,8 +53,9 @@
       <div class="field"><label for="gemini_api_key">API key</label>
         <input id="gemini_api_key" name="gemini_api_key" type="password"
                placeholder="{{ masked_key or 'not set' }}" autocomplete="off">
-        <div class="hint">Stored on this computer only, readable just by you. Leave blank
-          to keep the current key. Currently: <b>{{ masked_key or 'not set' }}</b></div></div>
+        <div class="hint">Stored only on this computer, in your own user folder — never
+          sent anywhere except Google. Leave blank to keep the current key.
+          Currently: <b>{{ masked_key or 'not set' }}</b></div></div>
       <div class="field"><label for="gemini_embedding_model">Embedding model</label>
         <input id="gemini_embedding_model" name="gemini_embedding_model"
                value="{{ s.gemini_embedding_model }}"></div>

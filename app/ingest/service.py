@@ -5,6 +5,7 @@ from pathlib import Path
 
 from app.embed.client import EmbeddingClient
 from app.ingest.ingest import ingest_document
+from app.platform_util import safe_filename
 
 SUPPORTED_SUFFIXES = (".pdf", ".docx")
 
@@ -15,14 +16,6 @@ class UnsupportedUpload(ValueError):
             f"{filename!r} is not a supported file type "
             f"(supported: {', '.join(SUPPORTED_SUFFIXES)})."
         )
-
-
-def _safe_name(filename: str) -> str:
-    """Strip any directory component so an upload can't escape uploads_dir."""
-    name = Path(filename).name
-    if name in ("", ".", ".."):
-        return "upload"
-    return name
 
 
 def _unique_path(uploads_dir: Path, name: str) -> Path:
@@ -41,7 +34,7 @@ def save_and_ingest(conn: sqlite3.Connection, embed_client: EmbeddingClient, *,
                     uploads_dir: Path, max_chars: int = 800,
                     overlap: int = 100) -> int:
     """Persist an uploaded file, then ingest it. Returns the document id."""
-    name = _safe_name(filename)
+    name = safe_filename(filename)
     if Path(name).suffix.lower() not in SUPPORTED_SUFFIXES:
         raise UnsupportedUpload(filename)
 

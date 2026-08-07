@@ -63,8 +63,10 @@ def test_sanitizes_path_traversal_in_filename(tmp_path, text_pdf):
 
 
 def test_dot_only_filenames_are_replaced(tmp_path):
-    from app.ingest.service import _safe_name
-    assert _safe_name("..") == "upload"
-    assert _safe_name(".") == "upload"
-    assert _safe_name("") == "upload"
-    assert _safe_name("../../real.pdf") == "real.pdf"
+    # Sanitising moved to platform_util so Windows and POSIX share one rule;
+    # tests/test_platform_util.py covers the Windows-specific cases.
+    from app.platform_util import safe_filename
+    assert safe_filename("..") == "upload"
+    assert safe_filename(".") == "upload"
+    assert safe_filename("") == "upload"
+    assert safe_filename("../../real.pdf") == "real.pdf"

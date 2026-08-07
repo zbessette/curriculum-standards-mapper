@@ -1,78 +1,30 @@
 #!/usr/bin/env bash
-# One-time setup for StandardsMap.
-# Safety: this script never downloads-and-executes an installer for you. Anything
-# that needs installing is printed as an exact command for you to run yourself.
+# One-time setup for StandardsMap (macOS / Linux).
+#
+# This script only finds uv and hands over to app/setup_cli.py — the same code
+# setup.cmd runs on Windows, so the two can't drift apart.
+#
+# Safety: this never downloads-and-executes an installer for you. Anything that
+# needs installing is printed as an exact command for you to run yourself.
 set -uo pipefail
+cd "$(dirname "$0")"
 
-say()  { printf "\n\033[1m%s\033[0m\n" "$1"; }
-ok()   { printf "  ✓ %s\n" "$1"; }
-# Track whether anything still needs the user's attention, so the closing message
-# never says "complete" right after warning them something is missing.
-NEEDS_ATTENTION=0
-warn() { printf "  ! %s\n" "$1"; NEEDS_ATTENTION=1; }
-
-say "StandardsMap setup"
-
-# 1. uv (Python toolchain) -------------------------------------------------
-if command -v uv >/dev/null 2>&1; then
-  ok "uv $(uv --version 2>/dev/null | awk '{print $2}')"
-else
-  warn "uv is not installed. It manages Python for this app."
-  echo   "    Install it, then re-run ./setup :"
-  echo   "      macOS/Linux:  curl -LsSf https://astral.sh/uv/install.sh | sh"
-  echo   "      or with brew: brew install uv"
+if ! command -v uv >/dev/null 2>&1; then
+  echo ""
+  echo "uv is not installed. It manages Python for this app."
+  echo "Install it, then run ./setup again:"
+  echo ""
+  echo "    brew install uv"
+  echo "  or:"
+  echo "    curl -LsSf https://astral.sh/uv/install.sh | sh"
   exit 1
 fi
 
-# 2. Python dependencies ---------------------------------------------------
-say "Installing Python dependencies"
-if uv sync --quiet; then ok "dependencies ready"; else warn "uv sync failed"; exit 1; fi
-
-# 3. AI provider -----------------------------------------------------------
-say "AI provider"
-echo "  StandardsMap can use either:"
-echo "    [1] Local models via Ollama — private, offline, free (downloads ~700MB)"
-echo "    [2] Google Gemini API       — no downloads, needs an API key"
-printf "  Choose 1 or 2 [1]: "
-read -r choice || choice=1
-choice="${choice:-1}"
-
-if [ "$choice" = "2" ]; then
-  ok "Gemini selected"
-  echo "    Get a key at https://aistudio.google.com/apikey"
-  echo "    Then start the app and paste it on the Settings page."
-  echo "    (Nothing else to install.)"
-else
-  if command -v ollama >/dev/null 2>&1; then
-    ok "ollama installed"
-    if ! curl -sf http://localhost:11434/api/tags >/dev/null 2>&1; then
-      echo "  · Ollama isn't running — starting it in the background"
-      echo "    (it keeps running after you close the app; stop it with: pkill ollama)"
-      (ollama serve >/dev/null 2>&1 &)
-      for _ in $(seq 1 20); do
-        curl -sf http://localhost:11434/api/tags >/dev/null 2>&1 && break
-        sleep 1
-      done
-    fi
-    if curl -sf http://localhost:11434/api/tags 2>/dev/null | grep -q "mxbai-embed-large"; then
-      ok "embedding model present"
-    else
-      say "Downloading the embedding model (~700MB, one time)"
-      ollama pull mxbai-embed-large || warn "pull failed — run 'ollama pull mxbai-embed-large' yourself"
-    fi
-    echo "  Optional: for AI-verified matching, also run: ollama pull qwen2.5:7b"
-  else
-    warn "Ollama is not installed."
-    echo   "    Install it from https://ollama.com/download , then re-run ./setup"
-    echo   "    — or re-run and choose [2] to use Google Gemini instead (no install)."
-  fi
+echo ""
+echo "Installing Python dependencies..."
+if ! uv sync --quiet; then
+  echo "! Installing dependencies failed. The messages above say why."
+  exit 1
 fi
 
-if [ "$NEEDS_ATTENTION" -eq 0 ]; then
-  say "Setup complete"
-else
-  say "Setup finished — one thing above still needs your attention"
-  echo "  The app will also tell you what's missing once it's running."
-fi
-echo "  Start the app with:   ./run"
-echo "  Then open:            http://localhost:8000"
+exec uv run python -m app.setup_cli "$@"

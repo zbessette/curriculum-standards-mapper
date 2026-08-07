@@ -1,6 +1,8 @@
 import json
 import os
 
+import pytest
+
 from app.config import get_settings, load_settings_file, save_settings_file
 
 
@@ -29,13 +31,21 @@ def test_env_overrides_file(monkeypatch, tmp_path):
     assert get_settings().provider == "ollama"
 
 
-def test_save_is_private_and_roundtrips(monkeypatch, tmp_path):
+def test_save_roundtrips(monkeypatch, tmp_path):
     monkeypatch.setenv("SMT_DATA_DIR", str(tmp_path))
     save_settings_file({"provider": "gemini", "gemini_api_key": "secret"})
     path = tmp_path / "settings.json"
     assert json.loads(path.read_text())["gemini_api_key"] == "secret"
-    assert oct(path.stat().st_mode)[-3:] == "600"
     assert load_settings_file()["provider"] == "gemini"
+
+
+@pytest.mark.skipif(os.name == "nt",
+                    reason="Windows has no POSIX mode bits; the file is protected "
+                           "by living in the user's own profile instead")
+def test_the_api_key_file_is_owner_only(monkeypatch, tmp_path):
+    monkeypatch.setenv("SMT_DATA_DIR", str(tmp_path))
+    save_settings_file({"gemini_api_key": "secret"})
+    assert oct((tmp_path / "settings.json").stat().st_mode)[-3:] == "600"
 
 
 def test_unknown_keys_in_file_are_ignored(monkeypatch, tmp_path):

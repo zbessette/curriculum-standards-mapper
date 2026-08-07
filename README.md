@@ -7,9 +7,27 @@ computer — your documents don't go anywhere unless you choose a cloud provider
 Built for the Massachusetts *Information Support Services & Networking* CVTE
 framework, and designed so other frameworks can be added.
 
+Runs on **Windows, macOS and Linux**.
+
 ---
 
 ## Install it (about 5 minutes)
+
+### Windows
+
+**1. Get the app.** Open **Command Prompt** and paste this:
+
+```bash
+git clone https://github.com/zbessette/curriculum-standards-mapper.git && cd curriculum-standards-mapper && setup.cmd
+```
+
+No git? Download the ZIP from the green **Code** button on GitHub, unzip it, open the
+folder, and double-click **`setup.cmd`**. (Installing git is worth it though — without
+it the app can't update itself.)
+
+**2. Start it.** Double-click **`run.cmd`**, or run it from Command Prompt.
+
+### macOS / Linux
 
 **1. Get the app.** Open Terminal and paste this:
 
@@ -17,31 +35,35 @@ framework, and designed so other frameworks can be added.
 git clone https://github.com/zbessette/curriculum-standards-mapper.git && cd curriculum-standards-mapper && ./setup
 ```
 
-`./setup` checks what you're missing and tells you exactly what to install. It never
-installs anything behind your back.
-
 **2. Start it.**
 
 ```bash
 ./run
 ```
 
-Your browser opens at <http://localhost:8000>. Leave the Terminal window open while
-you use the app; press **Ctrl-C** there to stop it.
+### Either way
+
+Setup checks what you're missing and tells you exactly what to install. It never
+installs anything behind your back.
+
+Your browser then opens at <http://localhost:8000>. Leave the terminal window open
+while you use the app; press **Ctrl-C** there to stop it.
 
 That's it. Everything else happens in the browser.
 
 <details>
 <summary><b>What you need installed first</b> (setup will tell you if something's missing)</summary>
 
-| | Why | How |
-|---|---|---|
-| **git** | to download and update the app | macOS: run `git --version`, and accept the prompt to install developer tools |
-| **uv** | runs the Python side | `brew install uv` — or setup prints the alternative |
-| **An AI provider** | to read your documents | either **Ollama** (free, private, local — [ollama.com](https://ollama.com/download)) *or* a **Google Gemini API key** (no download) |
+| | Why | Windows | macOS |
+|---|---|---|---|
+| **git** | to download and update the app | [git-scm.com/download/win](https://git-scm.com/download/win) — or use the ZIP, without self-update | run `git --version` and accept the developer-tools prompt |
+| **uv** | runs the Python side | `winget install --id=astral-sh.uv -e` | `brew install uv` |
+| **An AI provider** | to read your documents | **Ollama** — [OllamaSetup.exe](https://ollama.com/download/windows) *or* a **Google Gemini API key** | **Ollama** — [ollama.com](https://ollama.com/download) *or* a Gemini API key |
 
 If you'd rather not install Ollama, choose option **[2] Gemini** during setup and paste
 an API key into Settings later. Nothing else to install.
+
+You do **not** need to install Python — uv handles that.
 </details>
 
 ---
@@ -74,7 +96,7 @@ There's a **Help** page inside the app explaining all of this in detail.
 In the app: **Settings → Software updates → Check for updates → Update now.** It
 downloads the new version, updates dependencies, and restarts itself.
 
-Or from Terminal:
+Or from a terminal — `update.cmd` on Windows, `./update` on macOS and Linux:
 
 ```bash
 ./update
@@ -82,6 +104,10 @@ Or from Terminal:
 
 Updating never touches your data, and it refuses to run if you've made local edits to
 the code, so nothing of yours gets overwritten.
+
+Self-update needs the app to have been installed with `git clone`. If you used the ZIP,
+the Settings page says so and you can download a fresh ZIP any time — your `data`
+folder carries over if you copy it into the new one.
 
 ---
 
@@ -114,8 +140,9 @@ Everything lives in a `data` folder next to the app:
 
 - `data/standards.db` — standards, your documents, and every suggestion and decision
 - `data/uploads/` — copies of the files you uploaded
-- `data/settings.json` — your settings, including the API key if you set one
-  (readable only by your user account)
+- `data/settings.json` — your settings, including the API key if you set one.
+  On macOS and Linux it's created readable only by your user account; on Windows
+  it's protected by sitting inside your own user folder.
 
 Back up by copying that folder. Start over by deleting it. It's never uploaded to
 GitHub.
@@ -130,14 +157,17 @@ GitHub.
 | An uploaded PDF shows 0 passages | It's a scan — a picture of text. This app can't read those yet; OCR it first or upload the Word original. |
 | Matching finds very little | Lower the **similarity floor** in Settings. |
 | 🧠 Thorough fails but ⚡ Fast works | Thorough needs a chat model too: `ollama pull qwen2.5:7b`, or point Settings at a model you already have. |
-| `./run` says uv isn't installed | Run `./setup` first. |
+| It says uv isn't installed | Run setup first (`setup.cmd` / `./setup`). |
+| **Windows:** double-clicking a script flashes a window and vanishes | Open Command Prompt in the folder and run it from there so you can read the message. |
+| **Windows:** "the address is already in use" | StandardsMap is already running — open <http://localhost:8000> instead of starting a second copy. |
+| **Windows:** the app never says an update is available | Only a `git clone` install can self-update; a ZIP download can't. |
 
 ---
 
 ## For developers
 
 ```bash
-uv run pytest                                             # 193 tests
+uv run pytest                                             # 307 tests
 uv run python -m app.corpus.import_dese                   # CLI equivalents
 uv run python -m app.ingest.ingest_cli "Course" file.pdf
 uv run python -m app.match.match_cli "Course" 1 --mode fast
