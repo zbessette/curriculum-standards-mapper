@@ -1,5 +1,9 @@
 # StandardsMap
 
+[![tests](https://github.com/zbessette/curriculum-standards-mapper/actions/workflows/tests.yml/badge.svg)](https://github.com/zbessette/curriculum-standards-mapper/actions/workflows/tests.yml)
+![Python](https://img.shields.io/badge/python-3.11%2B-blue)
+![Platforms](https://img.shields.io/badge/runs%20on-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
+
 Map curricula and lesson plans to state education standards. AI finds the likely
 matches and shows you the evidence; **you approve every one**. Runs on your own
 computer — your documents don't go anywhere unless you choose a cloud provider.
@@ -8,6 +12,30 @@ Built for the Massachusetts *Information Support Services & Networking* CVTE
 framework, and designed so other frameworks can be added.
 
 Runs on **Windows, macOS and Linux**.
+
+---
+
+## How it works
+
+```mermaid
+flowchart LR
+    fw["Standards framework<br/>(DESE docx / CSV)"] --> parse["Parse + sync<br/>by standard code"]
+    docs["Curriculum docs<br/>(PDF / Word)"] --> chunk["Extract + chunk<br/>into passages"]
+    parse --> embed["Embed<br/>Ollama (local) or Gemini"]
+    chunk --> embed
+    embed --> retrieve["Cosine retrieval<br/>top-k passages per standard"]
+    retrieve --> fast["⚡ Fast<br/>confidence from similarity"]
+    retrieve --> thorough["🧠 Thorough<br/>LLM verifies each pair<br/>and explains why"]
+    fast --> review["Human review<br/>accept / reject"]
+    thorough --> review
+    review --> coverage["Coverage matrix + gaps<br/>PDF / Excel / CSV"]
+```
+
+- **Human in the loop by design.** The AI only suggests. Re-running a match refreshes pending suggestions and never overwrites a decision you've already made, and re-importing a framework syncs by standard code so decisions survive.
+- **Pluggable providers.** Embedding and chat clients sit behind small interfaces, with a local Ollama default, a Gemini option, and fakes for tests. The vector index is a brute-force NumPy cosine index behind a protocol, so it can be swapped for a real vector store if corpora grow.
+- **Graceful degradation.** ⚡ Fast mode needs only an embedding model and runs on modest laptops. 🧠 Thorough adds an LLM verification pass when a chat model is available.
+- **Zero-build, offline UI.** FastAPI + Jinja + HTMX with SQLite storage: no CDN, no web fonts, no Node toolchain.
+- **Tested.** 300+ pytest tests run in CI against fake providers, so no models are needed.
 
 ---
 
@@ -167,7 +195,7 @@ GitHub.
 ## For developers
 
 ```bash
-uv run pytest                                             # 307 tests
+uv run pytest                                             # 300+ tests
 uv run python -m app.corpus.import_dese                   # CLI equivalents
 uv run python -m app.ingest.ingest_cli "Course" file.pdf
 uv run python -m app.match.match_cli "Course" 1 --mode fast
